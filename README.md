@@ -179,11 +179,16 @@ This is separate from `index.js`/`comps.json`:
 - Not every ID resolves: neutral/jungle-monster units (krugs, Scuttle Crab,
   etc.) aren't real champions and have no Data Dragon entry, so they're
   just absent from `icons.json` — expected, not a bug.
-- Champion icons specifically require cropping Data Dragon's shared sprite
-  sheets (`img/sprite/<file>.png`) at each champion's `x/y/w/h` — its
-  per-champion `image.full` for this API version points at splash art, not
-  an icon. See `src/steps/fetchIcons.js` if a future Data Dragon version
-  changes this again.
+- Champion icons are built by fetching each champion's own splash art
+  (`img/tft-champion/<image.full>`) and center-cropping it to a square —
+  not by cropping Data Dragon's shared sprite sheets (`img/sprite/<file>.png`
+  at each champion's `x/y/w/h`), which this used to do. That was dropped
+  after it turned out those sprite-sheet coordinates can be stale/misaligned
+  for recently-added champions, silently handing back a *different*
+  champion's crop (e.g. Zyra's entry pointing at Soraka's cell). The
+  per-champion splash file is never shared, so it can't have that problem.
+  See `src/steps/fetchIcons.js` if a future Data Dragon version changes
+  this again.
 
 ## Notes / caveats
 

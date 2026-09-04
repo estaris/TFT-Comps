@@ -84,27 +84,35 @@ async function fetchDirectIcons(ids, byId, imgGroup, version, size) {
   return out;
 }
 
-// Champions: `image.full` here points to splash art, not an icon. The real
-// per-champion icon only exists as a crop within a shared sprite sheet
-// (image.sprite + x/y/w/h), so sheets are downloaded once and reused across
-// every champion that shares one.
+// Champions: `image.full` here points to splash art (a wide, per-champion
+// file under img/tft-champion/), not a square icon. We used to crop the
+// icon out of the shared sprite sheet instead (image.sprite + x/y/w/h), but
+// for recently-added champions that sheet's recorded coordinates can be
+// stale/misaligned -- Data Dragon ends up handing back a *different*
+// champion's cell (e.g. Zyra's entry pointing at Soraka's crop). The full
+// splash file is unique per champion and never shared, so center-cropping
+// it to a square sidesteps that entirely.
 async function fetchChampionIcons(ids, byId, version, size) {
   const out = {};
-  const sheetCache = new Map(); // sprite filename -> Buffer
 
   for (const id of ids) {
     const entry = byId.get(id);
     if (!entry) continue; // e.g. neutral/jungle-monster units aren't in Data Dragon
-    const { sprite, x, y, w, h } = entry.image;
     try {
-      let sheet = sheetCache.get(sprite);
-      if (!sheet) {
-        // Sprite sheets live under a shared img/sprite/ directory, not
-        // nested under their group's own folder (unlike individual icons).
-        sheet = await fetchBuffer(`${DDRAGON}/cdn/${version}/img/sprite/${sprite}`);
-        sheetCache.set(sprite, sheet);
-      }
-      const crop = await sharp(sheet).extract({ left: x, top: y, width: w, height: h }).toBuffer();
+      const buffer = await fetchBuffer(`${DDRAGON}/cdn/${version}/img/tft-champion/${entry.image.full}`);
+      const img = sharp(buffer);
+      const { width, height } = await img.metadata();
+      // Splash art is typically a wide 2:1 crop of a portrait; take the
+      // centered square out of it before resizing down to the icon size.
+      const squareSize = Math.min(width, height);
+      const crop = await img
+        .extract({
+          left: Math.round((width - squareSize) / 2),
+          top: Math.round((height - squareSize) / 2),
+          width: squareSize,
+          height: squareSize,
+        })
+        .toBuffer();
       out[prettifyId(id)] = await toDataUri(crop, size);
     } catch (err) {
       console.warn(`  skipping icon for ${id}: ${err.message}`);
@@ -135,7 +143,7 @@ export async function fetchIcons({ cacheDir }) {
   const { units, items, traits } = await collectRawIds(cacheDir);
   console.log(`Found ${units.size} units, ${items.size} items, ${traits.size} traits in the match cache.`);
 
-  console.log('Fetching champion icons (cropped from sprite sheets)...');
+  console.log('Fetching champion icons (center-cropped from splash art)...');
   const unitIcons = await fetchChampionIcons(units, champById, version, CHAMPION_ICON_SIZE);
   console.log('Fetching item icons...');
   const itemIcons = await fetchDirectIcons(items, itemById, 'tft-item', version, ITEM_ICON_SIZE);
