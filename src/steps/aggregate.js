@@ -3,11 +3,11 @@ import { classifyParticipant } from './classifyComps.js';
 
 // Step 6: group participants by comp and compute avg placement, top-4 rate,
 // and play count.
-export function aggregateComps(participants, archetypes, minScore) {
+export function aggregateComps(participants, { topTraitCount } = {}) {
   const groups = new Map();
 
   for (const p of participants) {
-    const comp = classifyParticipant(p, archetypes, minScore);
+    const comp = classifyParticipant(p, { topTraitCount });
     if (!groups.has(comp)) groups.set(comp, []);
     groups.get(comp).push(p.placement);
   }

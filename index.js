@@ -8,7 +8,6 @@ import { attachPuuids } from './src/steps/getPuuids.js';
 import { getMatchIdsForPuuid, getMatchDetails } from './src/steps/getMatches.js';
 import { extractParticipants } from './src/steps/extractParticipants.js';
 import { filterToCurrentPatch } from './src/steps/filterPatch.js';
-import { loadArchetypes } from './src/steps/classifyComps.js';
 import { aggregateComps } from './src/steps/aggregate.js';
 
 async function main() {
@@ -73,9 +72,8 @@ async function main() {
   console.log('Version breakdown:', versionCounts);
   console.log(`${filtered.length} participant records on current patch.`);
 
-  // Step 5 + 6b: classify into comps and aggregate.
-  const archetypes = loadArchetypes(config.compsConfigFile);
-  const comps = aggregateComps(filtered, archetypes, config.minCompScore);
+  // Step 5 + 6b: classify into comps (by trait signature + carry unit) and aggregate.
+  const comps = aggregateComps(filtered, { topTraitCount: config.topTraitCount });
 
   const output = {
     generatedAt: new Date().toISOString(),

@@ -9,12 +9,6 @@ function int(value, fallback) {
   return Number.isNaN(n) ? fallback : n;
 }
 
-function float(value, fallback) {
-  if (value === undefined || value === '') return fallback;
-  const n = parseFloat(value);
-  return Number.isNaN(n) ? fallback : n;
-}
-
 export function loadConfig(env = process.env) {
   const apiKey = env.RIOT_API_KEY;
   if (!apiKey) {
@@ -31,8 +25,7 @@ export function loadConfig(env = process.env) {
     maxPlayers: int(env.MAX_PLAYERS, 50),
     matchesPerPlayer: int(env.MATCHES_PER_PLAYER, 10),
     outputFile: env.OUTPUT_FILE || 'comps.json',
-    compsConfigFile: env.COMPS_CONFIG_FILE || 'comps-config.json',
-    minCompScore: float(env.MIN_COMP_SCORE, 0.5),
+    topTraitCount: int(env.TOP_TRAIT_COUNT, 2),
     includeAllParticipants: bool(env.INCLUDE_ALL_PARTICIPANTS, true),
     useCache: bool(env.USE_CACHE, true),
     cacheDir: env.CACHE_DIR || '.cache',

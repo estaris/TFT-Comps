@@ -21,8 +21,9 @@ the current patch.
    `game_version` across everything pulled, and drops anything else (guards
    against a run spanning a patch boundary).
 6. **Comp classification + aggregation** — classifies each participant into
-   a named comp archetype (see below) and computes `avgPlacement`,
-   `top4Rate`, and `playCount` per comp, writing the result to `comps.json`.
+   a comp name derived from their own board (see below) and computes
+   `avgPlacement`, `top4Rate`, and `playCount` per comp, writing the result
+   to `comps.json`.
 
 ## Setup
 
@@ -52,33 +53,32 @@ This runs steps 1-2 only (Challenger ladder + PUUID resolution) and stops
 before any match calls, so you can confirm your API key/platform/queue are
 right without burning your match-detail rate limit budget.
 
-## Defining comps (`comps-config.json`)
+## Defining comps
 
 There's no Riot API for "named comps" — sites like tactics.tools maintain
-these by hand each patch. `comps-config.json` ships with the schema and one
-placeholder entry; replace it with real archetypes for the current
-set/patch:
+these by hand each patch, and hand-maintaining a list here would mean
+updating it every set/patch too. Instead, each participant's comp name is
+derived automatically from their own board, with no config file to
+maintain:
 
-```json
-{
-  "archetypes": [
-    {
-      "name": "Example Comp Name",
-      "coreTraits": ["TFT_TRAIT_ExampleTraitA", "TFT_TRAIT_ExampleTraitB"],
-      "coreUnits": ["TFT_ExampleCarryUnit"]
-    }
-  ]
-}
-```
+- Their top `TOP_TRAIT_COUNT` (default `2`) active traits, highest tier
+  first (tiebroken by unit count) — traits that only ever apply to one
+  specific champion (Riot's `...UniqueTrait` convention) are excluded since
+  they don't represent a shared synergy.
+- Their "carry" unit — highest star level, tiebroken by item count then
+  cost. There's no damage data in this API to identify the true carry, so
+  this is a proxy.
 
-- `coreTraits` / `coreUnits` must use Riot's internal IDs exactly as they
-  appear in match data (check a cached match under `.cache/*.json`, or
-  Data Dragon's `tft-trait.json` / `tft-champion.json`), not display names.
-- A participant is classified into whichever archetype's core traits+units
-  it matches the highest fraction of, as long as that fraction is at least
-  `MIN_COMP_SCORE` (default `0.5`). Below that, it's bucketed as `"Other"`.
-- Until you fill this in with real comps, nearly everything will land in
-  `"Other"` — that's expected, not a bug.
+These combine into a name like `"Sniper + Edgelord (Jinx)"`. Internal IDs
+(e.g. `DA_18_Riftbeast`) are cleaned up into readable words on a
+best-effort basis (see `prettifyId` in `src/steps/classifyComps.js`) — it's
+a heuristic, not exhaustive, so tweak it if a new set's IDs don't clean up
+well.
+
+This trades curated names for zero maintenance: it produces more
+finer-grained buckets than a hand-picked archetype list would (two boards
+with the same traits but a different carry stay separate), but adapts
+automatically to every patch and set with no manual updates.
 
 ## Configuration
 
@@ -95,6 +95,8 @@ defaults, including:
   to disk (immutable data) so reruns don't re-spend rate limit budget.
 - `INCLUDE_ALL_PARTICIPANTS` — set `false` to only analyze the sampled
   Challenger players themselves rather than all 8 per match.
+- `TOP_TRAIT_COUNT` — how many top active traits to fold into each
+  auto-generated comp name (see "Defining comps" above).
 
 ## Output (`comps.json`)
 
@@ -108,8 +110,8 @@ defaults, including:
   "matchesFetched": 340,
   "participantsAnalyzed": 2513,
   "comps": {
-    "Example Comp Name": { "playCount": 214, "avgPlacement": 4.12, "top4Rate": 0.57 },
-    "Other": { "playCount": 1980, "avgPlacement": 4.51, "top4Rate": 0.49 }
+    "Sniper + Edgelord (Jinx)": { "playCount": 214, "avgPlacement": 4.12, "top4Rate": 0.57 },
+    "Other": { "playCount": 8, "avgPlacement": 4.51, "top4Rate": 0.49 }
   }
 }
 ```

@@ -30,6 +30,7 @@ export function extractParticipants(match, { includeAllParticipants = true, seed
       units: (p.units || []).map((u) => ({
         characterId: u.character_id,
         tier: u.tier,
+        rarity: u.rarity,
         items: u.itemNames || u.items || [],
       })),
       traits: (p.traits || []).map((t) => ({
