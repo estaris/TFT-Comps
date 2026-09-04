@@ -31,6 +31,16 @@ export function prettifyId(id) {
   s = s.replace(/(^|_)\d+(?=_|$)/g, '$1').replace(/^_+|_+$/g, ''); // standalone numeric segments
   s = s.replace(/(\D)\d+$/, '$1'); // trailing digits glued onto a word, e.g. "Draven18"
 
+  // Emblems/artifacts: the raw id prefixes the category ("EmblemBrawler",
+  // "Artifact_Dawncore"), but the real display name puts the trait name
+  // first and drops "Emblem" as a suffix instead ("Brawler Emblem"), and
+  // drops "Artifact" from the name entirely ("Dawncore", not "Artifact
+  // Dawncore"). Handle both before the generic word-splitting below, which
+  // would otherwise keep the raw id's word order verbatim.
+  const emblemMatch = s.match(/^_?Emblem_?(.+)$/i);
+  if (emblemMatch) return `${prettifyId(emblemMatch[1])} Emblem`;
+  s = s.replace(/^_?Artifact_?/i, '');
+
   const words = s
     .split('_')
     .filter(Boolean)

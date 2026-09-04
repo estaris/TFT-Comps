@@ -9,6 +9,7 @@ import { getMatchIdsForPuuid, getMatchDetails } from './src/steps/getMatches.js'
 import { extractParticipants } from './src/steps/extractParticipants.js';
 import { filterToCurrentPatch } from './src/steps/filterPatch.js';
 import { aggregateComps } from './src/steps/aggregate.js';
+import { computeItemSynergies } from './src/steps/computeItemSynergies.js';
 
 async function main() {
   const config = loadConfig();
@@ -92,6 +93,25 @@ async function main() {
 
   await writeFile(config.outputFile, JSON.stringify(output, null, 2));
   console.log(`Wrote ${Object.keys(comps).length} comps to ${config.outputFile}`);
+
+  // Step 7: conditional-item synergies (Emblems/Artifacts), independent of
+  // comp classification -- feeds the separate Conditional Comps page.
+  const itemSynergies = computeItemSynergies(filtered, {
+    minGamesWith: config.minGamesWithItem,
+    minGamesWithout: config.minGamesWithoutItem,
+  });
+  const itemSynergiesOutput = {
+    generatedAt: output.generatedAt,
+    platform: config.platform,
+    queue: config.queue,
+    currentPatch,
+    participantsAnalyzed: filtered.length,
+    minGamesWith: config.minGamesWithItem,
+    minGamesWithout: config.minGamesWithoutItem,
+    synergies: itemSynergies,
+  };
+  await writeFile(config.itemSynergiesOutputFile, JSON.stringify(itemSynergiesOutput, null, 2));
+  console.log(`Wrote ${itemSynergies.length} item synergies to ${config.itemSynergiesOutputFile}`);
 }
 
 main().catch((err) => {

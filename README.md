@@ -3,7 +3,9 @@
 Pulls apex-tier (Challenger + Grandmaster by default) TFT match data from the
 Riot Games API and aggregates it into per-comp stats (average placement,
 top-4 rate, play count, a typical board of units/items, and a leveling
-pattern classification), filtered to the current patch.
+pattern classification), filtered to the current patch. A separate output
+also surfaces which Emblem/Artifact pairings meaningfully outperform a
+unit's own baseline placement — see "Conditional item synergies" below.
 
 ## Pipeline
 
@@ -160,8 +162,8 @@ defaults, including:
       "avgPlacement": 4.12,
       "top4Rate": 0.57,
       "traits": [
-        { "id": "Sniper", "playRate": 1.0, "style": 3 },
-        { "id": "Edgelord", "playRate": 0.94, "style": 3 }
+        { "id": "Sniper", "playRate": 1.0, "style": 3, "numUnits": 3 },
+        { "id": "Edgelord", "playRate": 0.94, "style": 3, "numUnits": 2 }
       ],
       "units": [
         {
@@ -174,20 +176,75 @@ defaults, including:
             { "id": "Infinity Edge", "playRate": 0.54 }
           ]
         }
-      ]
+      ],
+      "levelingPattern": "fast8"
     },
-    "Other": { "playCount": 8, "avgPlacement": 4.51, "top4Rate": 0.49, "traits": [], "units": [] }
+    "Other": { "playCount": 8, "avgPlacement": 4.51, "top4Rate": 0.49, "traits": [], "units": [], "levelingPattern": "fast8" }
   }
 }
 ```
 
 `traits` lists each comp's active synergy traits by how often they show up
 across that comp's boards (`playRate`), with `style` being Riot's tier level
-(`1`=bronze, `2`=silver, `3`=gold, `4`=prismatic). `units` lists the comp's
-most-played units (`rarity` is 0-indexed cost, i.e. `0` = 1-cost) with their
-average star level and most-played items — both lists are capped and
-noise-filtered by `TOP_UNITS_PER_COMP`/`TOP_ITEMS_PER_UNIT` and a minimum
-play-rate threshold, so one-off flex picks don't clutter the board summary.
+(`1`=bronze, `2`=silver, `3`=gold, `4`=prismatic) and `numUnits` the trait's
+typical active unit count (e.g. `3` for a comp that usually hits a 3-unit
+breakpoint). `units` lists the comp's most-played units (`rarity` is
+0-indexed cost, i.e. `0` = 1-cost) with their average star level and
+most-played items — both lists are capped and noise-filtered by
+`TOP_UNITS_PER_COMP`/`TOP_ITEMS_PER_UNIT` and a minimum play-rate threshold,
+so one-off flex picks don't clutter the board summary. `levelingPattern` is
+covered in its own section above.
+
+## Conditional item synergies (`itemSynergies.json`)
+
+A separate, independent output (`src/steps/computeItemSynergies.js`) for
+**Emblems and Artifacts** specifically — TFT's "conditional" items, where an
+emblem outright grants a trait and an artifact grants a build-around effect,
+either of which can make an otherwise-unplayed unit viable or unlock a comp
+that wouldn't otherwise exist. Ordinary component/completed items aren't
+part of this output; `comps.json`'s per-unit `items` already covers those.
+
+For every `(unit, item)` pairing actually observed, it compares the average
+placement of games where that unit held the item against games where it
+didn't — i.e. does this specific pairing outperform the unit's own
+baseline, not just "is it popular":
+
+```json
+{
+  "generatedAt": "...",
+  "platform": "NA1",
+  "queue": "RANKED_TFT",
+  "currentPatch": "14.18.xxx",
+  "participantsAnalyzed": 2513,
+  "minGamesWith": 8,
+  "minGamesWithout": 8,
+  "synergies": [
+    {
+      "unit": "Master Yi",
+      "rarity": 2,
+      "item": "Brawler Emblem",
+      "itemType": "emblem",
+      "gamesWith": 12,
+      "gamesWithout": 187,
+      "avgPlacementWith": 2.83,
+      "avgPlacementWithout": 4.61,
+      "placementDelta": 1.78
+    }
+  ]
+}
+```
+
+`placementDelta` is `avgPlacementWithout - avgPlacementWith`, so positive
+means holding the item placed better on average (placement is 1-8, lower is
+better). Both `gamesWith` and `gamesWithout` are gated by
+`MIN_GAMES_WITH_ITEM`/`MIN_GAMES_WITHOUT_ITEM` so a pairing only shows up
+once both sides of the comparison have a real sample — a unit that's only
+ever been seen holding an item has no meaningful "without" baseline to
+compare against, and vice versa.
+
+Emblems/artifacts are identified by a substring check on Riot's raw item id
+(`conditionalItemType` in the same file) rather than a hardcoded item list,
+so it holds up across set rotations without maintenance.
 
 ## Icons (`icons.json`)
 
