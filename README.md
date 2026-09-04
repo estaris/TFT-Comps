@@ -35,25 +35,29 @@ pattern classification), filtered to the current patch.
 ## Leveling pattern classification
 
 Each comp is tagged with the standard TFT vocabulary for its economy plan —
-`reroll2` (2-Cost Reroll), `reroll3` (3-Cost Reroll), `fast8`, or `fast9` —
-computed per participant in `classifyLevelingPattern` (`src/steps/classifyComps.js`)
-and rolled up to a comp's most common tag in `summarizeLevelingPattern`
+`reroll1` (1-Cost Reroll), `reroll2` (2-Cost Reroll), `reroll3` (3-Cost
+Reroll), `fast8`, or `fast9` — computed per participant in
+`classifyLevelingPattern` (`src/steps/classifyComps.js`) and rolled up to a
+comp's most common tag in `summarizeLevelingPattern`
 (`src/steps/aggregate.js`).
 
-Match-v1 only gives a final snapshot (final board, final level) — not a
-turn-by-turn history — so this is a proxy, not a direct read of "leveled to
-8 at 4-2":
+This reads entirely off the participant's final board (star levels, unit
+cost, items) rather than needing turn-by-turn history, which match-v1
+doesn't expose:
 
-- **Reroll detection**: a 3-starred carry whose whole board never exceeds
-  that carry's own cost is a strong, standard signal for a deliberate reroll
-  strategy (organically 3-starring a 3+ cost unit without rerolling for it
-  is rare). A carry at 1/2-cost with no unit above 2-cost anywhere on the
-  board is tagged `reroll2`; a 3-cost carry with no unit above 3-cost is
+- **Reroll detection**: 3-starring *multiple* 1-cost or 2-cost units is a
+  deliberate, costly investment that doesn't happen by accident, so 2+ at
+  a cost tags `reroll1`/`reroll2`. A single 3-starred 3-cost unit is already
+  a strong enough signal on its own (a 1-cost/2-cost 3-star can happen more
+  organically off a big natural pool, hence requiring more than one) to tag
   `reroll3`.
-- **Fast 8 vs. Fast 9**: everything else is read from the participant's
-  final `level` — 9+ is `fast9`, otherwise `fast8`. This can't distinguish a
-  genuinely fast level 9 from a slow one; it's a proxy for "how far this
-  comp typically levels," not leveling *speed*.
+- **Fast 8 vs. Fast 9**: everything else is read from the board's primary
+  carry — the most-itemized 4-5 cost unit (falling back to the
+  most-itemized unit overall if there isn't one) — rather than the
+  participant's highest-star unit, since a well-starred support tank
+  shouldn't outrank the actual carry here. A 4-cost primary carry tags
+  `fast8`; a 5-cost primary carry tags `fast9`, matching the level each is
+  normally itemized and 2-starred at.
 
 ## Setup
 

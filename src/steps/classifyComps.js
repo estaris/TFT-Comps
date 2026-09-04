@@ -71,24 +71,42 @@ export function classifyParticipant(participant, { topTraitCount = 2 } = {}) {
   return traitPart || carryPart || 'Other';
 }
 
+// Picks the unit a Fast 8/9 read is built around: prefer the most-itemized
+// 4-5 cost unit on the board (a support tank that outsells the actual
+// carry in star level shouldn't outrank it here) rather than reusing
+// pickCarry's "highest star level" read, which the reroll checks below
+// already cover for low-cost boards.
+function primaryCarry(units) {
+  const highCost = units.filter((u) => (u.rarity ?? 0) >= 3);
+  const pool = highCost.length ? highCost : units;
+  return [...pool].sort((a, b) => {
+    const itemDiff = (b.items?.length || 0) - (a.items?.length || 0);
+    if (itemDiff !== 0) return itemDiff;
+    if (b.tier !== a.tier) return b.tier - a.tier;
+    return (b.rarity ?? 0) - (a.rarity ?? 0);
+  })[0];
+}
+
 // Classifies one participant's leveling pattern -- the standard TFT
-// vocabulary for "what economy plan got you this board": 2-Cost Reroll,
-// 3-Cost Reroll, Fast 8, or Fast 9.
+// vocabulary for "what economy plan got you this board": 1-Cost Reroll,
+// 2-Cost Reroll, 3-Cost Reroll, Fast 8, or Fast 9.
 //
-// Match-v1 only gives a final snapshot (final board, final level), not a
-// turn-by-turn history, so this is a proxy rather than a direct read of
-// "leveled to 8 at 4-2": a 3-starred carry whose *whole* board never goes
-// above that carry's cost is a strong, standard signal for a deliberate
-// reroll strategy (organically 3-starring a 3+ cost unit without rerolling
-// for it is rare); everything else is read by the final level reached.
+// Reroll comps are read directly off the board: 3-starring *multiple*
+// 1-cost or 2-cost units is a deliberate, costly investment that doesn't
+// happen by accident, while even a single 3-starred 3-cost unit already
+// implies a dedicated rolldown (a 1-cost/2-cost 3-star can happen more
+// organically from a big natural pool, hence requiring more than one).
+// Anything else is read by cost of the board's primary (highest-cost,
+// most-itemized) carry: a 4-cost carry reads as Fast 8, a 5-cost carry as
+// Fast 9 -- the standard levels needed to reliably see each.
 export function classifyLevelingPattern(participant) {
   const units = participant.units || [];
-  const carry = pickCarry(units);
-  const maxRarity = units.reduce((max, u) => Math.max(max, u.rarity ?? 0), 0);
+  const count3StarAt = (rarity) => units.filter((u) => (u.rarity ?? 0) === rarity && u.tier === 3).length;
 
-  if (carry && carry.tier >= 3) {
-    if (carry.rarity <= 1 && maxRarity <= 1) return 'reroll2'; // 1/2-cost carry, no unit above 2-cost on board
-    if (carry.rarity === 2 && maxRarity <= 2) return 'reroll3'; // 3-cost carry, no unit above 3-cost on board
-  }
-  return (participant.level ?? 0) >= 9 ? 'fast9' : 'fast8';
+  if (count3StarAt(0) >= 2) return 'reroll1';
+  if (count3StarAt(1) >= 2) return 'reroll2';
+  if (count3StarAt(2) >= 1) return 'reroll3';
+
+  const carry = primaryCarry(units);
+  return (carry?.rarity ?? 0) >= 4 ? 'fast9' : 'fast8';
 }
