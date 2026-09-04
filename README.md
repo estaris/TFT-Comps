@@ -45,12 +45,18 @@ This reads entirely off the participant's final board (star levels, unit
 cost, items) rather than needing turn-by-turn history, which match-v1
 doesn't expose:
 
-- **Reroll detection**: 3-starring *multiple* 1-cost or 2-cost units is a
-  deliberate, costly investment that doesn't happen by accident, so 2+ at
-  a cost tags `reroll1`/`reroll2`. A single 3-starred 3-cost unit is already
-  a strong enough signal on its own (a 1-cost/2-cost 3-star can happen more
-  organically off a big natural pool, hence requiring more than one) to tag
-  `reroll3`.
+- **Reroll detection** is gated on the board's *actual* carry (`pickCarry`,
+  the same read the comp's name uses) rather than just scanning for any
+  3-starred cheap unit. A board built around a 4-cost carry commonly also
+  3-stars a couple of cheap filler units along the way just from normal
+  leveling (they're plentiful, and a trait wanting several cheap units
+  makes it more likely) — that shouldn't false-positive as a reroll comp.
+  Tying the tag to the carry itself being at that cost avoids it: if the
+  carry is a 1-cost or 2-cost unit at 3 stars *and* the board 3-starred
+  another unit at that same cost, it's `reroll1`/`reroll2` (a single
+  3-star at those costs is common enough on its own to not be conclusive);
+  if the carry is a 3-cost unit at 3 stars, that alone is already a strong
+  enough signal to tag `reroll3`.
 - **Fast 8 vs. Fast 9**: everything else is read from the board's primary
   carry — the most-itemized 4-5 cost unit (falling back to the
   most-itemized unit overall if there isn't one) — rather than the
