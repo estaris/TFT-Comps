@@ -42,28 +42,28 @@ comp's most common tag in `summarizeLevelingPattern`
 (`src/steps/aggregate.js`).
 
 This reads entirely off the participant's final board (star levels, unit
-cost, items) rather than needing turn-by-turn history, which match-v1
-doesn't expose:
+cost) rather than needing turn-by-turn history, which match-v1 doesn't
+expose. It counts *carries* (units at 2+ stars, standing in for "itemized
+and built around" since match-v1 has no damage data to identify a carry
+outright) at each cost tier directly, rather than picking one single "the"
+carry for the whole board first — a board can have several real carries
+(a Fast 8 board commonly 2-stars more than one 4-cost; a 1-Cost Reroll
+board's whole point is multiple 3-starred 1-costs), and gating on just one
+misreads those: a board with several invested 1-cost carries alongside a
+single 2-cost pickup is a 1-Cost Reroll, not a Fast 8, even though the
+2-cost individually out-items each 1-cost:
 
-- **Reroll detection** is gated on the board's *actual* carry (`pickCarry`,
-  the same read the comp's name uses) rather than just scanning for any
-  3-starred cheap unit. A board built around a 4-cost carry commonly also
-  3-stars a couple of cheap filler units along the way just from normal
-  leveling (they're plentiful, and a trait wanting several cheap units
-  makes it more likely) — that shouldn't false-positive as a reroll comp.
-  Tying the tag to the carry itself being at that cost avoids it: if the
-  carry is a 1-cost or 2-cost unit at 3 stars *and* the board 3-starred
-  another unit at that same cost, it's `reroll1`/`reroll2` (a single
-  3-star at those costs is common enough on its own to not be conclusive);
-  if the carry is a 3-cost unit at 3 stars, that alone is already a strong
-  enough signal to tag `reroll3`.
-- **Fast 8 vs. Fast 9**: everything else is read from the board's primary
-  carry — the most-itemized 4-5 cost unit (falling back to the
-  most-itemized unit overall if there isn't one) — rather than the
-  participant's highest-star unit, since a well-starred support tank
-  shouldn't outrank the actual carry here. A 4-cost primary carry tags
-  `fast8`; a 5-cost primary carry tags `fast9`, matching the level each is
-  normally itemized and 2-starred at.
+- **Reroll tiers**: 3-starring *multiple* 1-cost or 2-cost units is a
+  deliberate, costly investment that doesn't happen by accident, so 2+ at
+  a cost tags `reroll1`/`reroll2`. A single 3-starred 3-cost carry already
+  implies a dedicated rolldown on its own, so one is enough to tag
+  `reroll3`.
+- **Fast 8 vs. Fast 9** is gated on 5-cost carries specifically, and
+  requires *multiple* — a single 5-cost splash pick (e.g. a 1-off 3-item
+  scam) alongside an otherwise 4-cost-carry board doesn't make it a Fast 9.
+  Only when the board actually carries more than one 5-cost does it read
+  as one; everything else (including an all-4-cost board, or one with no
+  4-5 cost carry at all) defaults to `fast8`.
 
 ## Setup
 

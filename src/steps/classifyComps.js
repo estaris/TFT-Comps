@@ -71,53 +71,36 @@ export function classifyParticipant(participant, { topTraitCount = 2 } = {}) {
   return traitPart || carryPart || 'Other';
 }
 
-// Picks the unit a Fast 8/9 read is built around: prefer the most-itemized
-// 4-5 cost unit on the board (a support tank that outsells the actual
-// carry in star level shouldn't outrank it here) rather than reusing
-// pickCarry's "highest star level" read, which the reroll checks below
-// already cover for low-cost boards.
-function primaryCarry(units) {
-  const highCost = units.filter((u) => (u.rarity ?? 0) >= 3);
-  const pool = highCost.length ? highCost : units;
-  return [...pool].sort((a, b) => {
-    const itemDiff = (b.items?.length || 0) - (a.items?.length || 0);
-    if (itemDiff !== 0) return itemDiff;
-    if (b.tier !== a.tier) return b.tier - a.tier;
-    return (b.rarity ?? 0) - (a.rarity ?? 0);
-  })[0];
-}
-
 // Classifies one participant's leveling pattern -- the standard TFT
 // vocabulary for "what economy plan got you this board": 1-Cost Reroll,
 // 2-Cost Reroll, 3-Cost Reroll, Fast 8, or Fast 9.
 //
-// Reroll comps are read off the board's *actual* carry (pickCarry, the same
-// read used for the comp's name) rather than just scanning for any
-// 3-starred cheap unit: a board built around a 4-cost carry commonly also
-// 3-stars a couple of cheap filler units along the way (they're plentiful
-// and get swept up in normal leveling, especially alongside a trait that
-// wants several of them), which would false-positive as a "reroll" if that
-// alone were the signal. Gating on the carry itself being at that cost
-// tier ties the tag back to what the board is actually built around.
-// Within that: 3-starring *multiple* 1-cost or 2-cost units is still
-// required, since a single one can happen organically off a big natural
-// pool, while even a single 3-starred 3-cost carry already implies a
-// dedicated rolldown.
+// This counts *carries* at each cost tier directly -- a unit at 2+ stars,
+// standing in for "itemized and built around" since match-v1 has no damage
+// data to identify a carry outright -- rather than picking one single
+// "the" carry for the whole board first. A board can have several real
+// carries (e.g. a Fast 8 board commonly 2-stars more than one 4-cost, and
+// a 1-cost reroll board's whole point is multiple 3-starred 1-costs), and
+// gating on just one, as an earlier version of this did, misreads those:
+// a board with several invested 1-cost carries alongside a single 2-cost
+// pickup is a 1-Cost Reroll, not a Fast 8, even though the 2-cost
+// individually out-items each 1-cost.
 //
-// Anything else is read by the cost of the board's primary (highest-cost,
-// most-itemized) carry: a 4-cost carry reads as Fast 8, a 5-cost carry as
-// Fast 9 -- the standard levels needed to reliably see each.
+// Reroll tiers: 3-starring *multiple* 1-cost or 2-cost units is a
+// deliberate, costly investment that doesn't happen by accident (2+
+// required); a single 3-starred 3-cost carry already implies a dedicated
+// rolldown on its own.
+// Fast 8 vs. Fast 9: gated on 5-cost carries specifically, and requires
+// *multiple* -- a single 5-cost splash pick (e.g. a 1-off 3-item scam)
+// alongside an otherwise 4-cost-carry board doesn't make it a Fast 9. Only
+// when the board actually carries more than one 5-cost does it read as one.
 export function classifyLevelingPattern(participant) {
   const units = participant.units || [];
-  const carry = pickCarry(units);
-  const count3StarAt = (rarity) => units.filter((u) => (u.rarity ?? 0) === rarity && u.tier === 3).length;
+  const carriesAt = (rarity) => units.filter((u) => (u.rarity ?? 0) === rarity && u.tier >= 2);
 
-  if (carry?.tier === 3) {
-    if (carry.rarity === 0 && count3StarAt(0) >= 2) return 'reroll1';
-    if (carry.rarity === 1 && count3StarAt(1) >= 2) return 'reroll2';
-    if (carry.rarity === 2) return 'reroll3';
-  }
+  if (carriesAt(0).filter((u) => u.tier === 3).length >= 2) return 'reroll1';
+  if (carriesAt(1).filter((u) => u.tier === 3).length >= 2) return 'reroll2';
+  if (carriesAt(2).some((u) => u.tier === 3)) return 'reroll3';
 
-  const fastCarry = primaryCarry(units);
-  return (fastCarry?.rarity ?? 0) >= 4 ? 'fast9' : 'fast8';
+  return carriesAt(4).length >= 2 ? 'fast9' : 'fast8';
 }
