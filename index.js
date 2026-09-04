@@ -73,6 +73,15 @@ async function main() {
   console.log('Version breakdown:', versionCounts);
   console.log(`${filtered.length} participant records on current patch.`);
 
+  // `game_version` is occasionally a broken/placeholder string on Riot's
+  // end (seen live: "TFT Unreal Version ?.?.?.?") -- `tft_set_number` is a
+  // separate, reliably-populated field, so surface it too rather than only
+  // ever showing whatever game_version happens to contain.
+  const setCounts = new Map();
+  for (const p of filtered) setCounts.set(p.tftSetNumber, (setCounts.get(p.tftSetNumber) || 0) + 1);
+  const currentSet = [...setCounts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+  console.log(`Detected current set: ${currentSet}`);
+
   // Step 5 + 6b: classify into comps (by trait signature + carry unit) and aggregate.
   const comps = aggregateComps(filtered, {
     topTraitCount: config.topTraitCount,
@@ -85,6 +94,7 @@ async function main() {
     platform: config.platform,
     queue: config.queue,
     currentPatch,
+    currentSet,
     playersSampled: players.length,
     matchesFetched: matchIds.length,
     participantsAnalyzed: filtered.length,
@@ -105,6 +115,7 @@ async function main() {
     platform: config.platform,
     queue: config.queue,
     currentPatch,
+    currentSet,
     participantsAnalyzed: filtered.length,
     minGamesWith: config.minGamesWithItem,
     minGamesWithout: config.minGamesWithoutItem,

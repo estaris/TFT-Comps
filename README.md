@@ -153,6 +153,7 @@ defaults, including:
   "platform": "NA1",
   "queue": "RANKED_TFT",
   "currentPatch": "14.18.xxx",
+  "currentSet": 18,
   "playersSampled": 50,
   "matchesFetched": 340,
   "participantsAnalyzed": 2513,
@@ -215,6 +216,7 @@ baseline, not just "is it popular":
   "platform": "NA1",
   "queue": "RANKED_TFT",
   "currentPatch": "14.18.xxx",
+  "currentSet": 18,
   "participantsAnalyzed": 2513,
   "minGamesWith": 8,
   "minGamesWithout": 8,
@@ -284,6 +286,14 @@ This is separate from `index.js`/`comps.json`:
 
 ## Notes / caveats
 
+- **`game_version` can itself be a placeholder**: observed live, Riot's
+  `game_version` field returned the literal string `"TFT Unreal Version
+  ?.?.?.?"` for every match in a run — not a bug in this pipeline, just
+  what the API handed back for that patch. `currentPatch` faithfully
+  reflects whatever `game_version` actually says, broken-looking or not;
+  `currentSet` (from the separate, reliably-populated `tft_set_number`
+  field) is there specifically so a display doesn't have to depend on
+  `game_version` looking sane.
 - **Rate limits**: a development key (100 req/2min) means a run of 50
   players × 10 matches can realistically take several minutes — this is
   expected, not a hang. Watch the console progress logs.

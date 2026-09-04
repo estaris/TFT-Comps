@@ -39,7 +39,7 @@ export function prettifyId(id) {
   // would otherwise keep the raw id's word order verbatim.
   const emblemMatch = s.match(/^_?Emblem_?(.+)$/i);
   if (emblemMatch) return `${prettifyId(emblemMatch[1])} Emblem`;
-  s = s.replace(/^_?Artifact_?/i, '');
+  s = s.replace(/^_?(Item_)?Artifact_?/i, ''); // some raw ids double-prefix as "Item_Artifact_..."
 
   const words = s
     .split('_')
