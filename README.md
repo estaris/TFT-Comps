@@ -190,6 +190,27 @@ This is separate from `index.js`/`comps.json`:
   See `src/steps/fetchIcons.js` if a future Data Dragon version changes
   this again.
 
+## Team Planner codes (beta)
+
+`npm run fetch-icons` also fetches a paste-into-client "Team Planner code" for
+each comp, so the dashboard can offer a one-click Copy button that pre-loads
+a comp's units onto TFT's in-client Team Planner board.
+
+This is **not** an officially published Riot format — it's a
+community-reverse-engineered scheme: sort every champion in the live set
+alphabetically by `character_id` (pulled from Community Dragon's
+`tftchampions-teamplanner.json`), and each champion's code is its 1-based
+rank as 2-digit hex. A full code is `01` + up to 10 unit codes (padded with
+`00`) + the set id, e.g. `01011229...00TFTSet18`. Because Riot hasn't
+published the real spec, the dashboard labels this button "Beta" and asks
+players to confirm it loads the right units before trusting it mid-lobby —
+treat it as a best-effort convenience, not a guarantee.
+
+This step needs `raw.communitydragon.org` allowed outbound in addition to
+Data Dragon (see the network caveat below). If that host is unreachable, or
+none of its champion sets overlap what's in your match cache, this is
+skipped and the dashboard just hides the Copy button for that snapshot.
+
 ## Notes / caveats
 
 - **Rate limits**: a development key (100 req/2min) means a run of 50
@@ -208,9 +229,9 @@ This is separate from `index.js`/`comps.json`:
   (`queue_id === 1100`) even if a player's recent match history includes
   Hyper Roll, Double Up, or normals.
 - **Network access for icons**: in a sandboxed/restricted environment,
-  `npm run fetch-icons` additionally needs `ddragon.leagueoflegends.com`
-  allowed outbound (`index.js` only ever talks to the two Riot API hosts).
-  If your environment's outbound HTTP(S) goes through a proxy that Node's
-  native `fetch` doesn't pick up automatically from `HTTPS_PROXY`,
-  `fetch-icons.js` already points it at `undici`'s `ProxyAgent` when that
-  env var is set.
+  `npm run fetch-icons` additionally needs `ddragon.leagueoflegends.com` and
+  `raw.communitydragon.org` allowed outbound (`index.js` only ever talks to
+  the two Riot API hosts). If your environment's outbound HTTP(S) goes
+  through a proxy that Node's native `fetch` doesn't pick up automatically
+  from `HTTPS_PROXY`, `fetch-icons.js` already points it at `undici`'s
+  `ProxyAgent` when that env var is set.
