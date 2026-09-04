@@ -2,8 +2,8 @@
 
 Pulls apex-tier (Challenger + Grandmaster by default) TFT match data from the
 Riot Games API and aggregates it into per-comp stats (average placement,
-top-4 rate, play count, and a typical board of units/items), filtered to the
-current patch.
+top-4 rate, play count, a typical board of units/items, and a leveling
+pattern classification), filtered to the current patch.
 
 ## Pipeline
 
@@ -16,9 +16,9 @@ current patch.
 3. **tft-match-v1** — fetch each sampled player's recent ranked match IDs
    (deduped across players, since apex-tier players share lobbies), then full
    match details for each unique match.
-4. **Extraction** — pull each participant's units, traits, augments, and
-   placement out of the match details. By default this keeps all 8
-   participants per match (not just the sampled players), since match
+4. **Extraction** — pull each participant's units, traits, augments, final
+   level, and placement out of the match details. By default this keeps all
+   8 participants per match (not just the sampled players), since match
    details already include everyone and they're overwhelmingly other
    high-elo players too — this meaningfully grows the sample size.
 5. **Patch filter** — determines the current patch as the modal
@@ -27,8 +27,33 @@ current patch.
 6. **Comp classification + aggregation** — classifies each participant into
    a comp name derived from their own board (see below), computes
    `avgPlacement`, `top4Rate`, and `playCount` per comp, and summarizes each
-   comp's typical board (most-played units and, per unit, most-played items),
-   writing the result to `comps.json`.
+   comp's typical board (most-played units and, per unit, most-played items;
+   each trait's typical active unit count; and the comp's typical leveling
+   pattern — see "Leveling pattern classification" below), writing the
+   result to `comps.json`.
+
+## Leveling pattern classification
+
+Each comp is tagged with the standard TFT vocabulary for its economy plan —
+`reroll2` (2-Cost Reroll), `reroll3` (3-Cost Reroll), `fast8`, or `fast9` —
+computed per participant in `classifyLevelingPattern` (`src/steps/classifyComps.js`)
+and rolled up to a comp's most common tag in `summarizeLevelingPattern`
+(`src/steps/aggregate.js`).
+
+Match-v1 only gives a final snapshot (final board, final level) — not a
+turn-by-turn history — so this is a proxy, not a direct read of "leveled to
+8 at 4-2":
+
+- **Reroll detection**: a 3-starred carry whose whole board never exceeds
+  that carry's own cost is a strong, standard signal for a deliberate reroll
+  strategy (organically 3-starring a 3+ cost unit without rerolling for it
+  is rare). A carry at 1/2-cost with no unit above 2-cost anywhere on the
+  board is tagged `reroll2`; a 3-cost carry with no unit above 3-cost is
+  `reroll3`.
+- **Fast 8 vs. Fast 9**: everything else is read from the participant's
+  final `level` — 9+ is `fast9`, otherwise `fast8`. This can't distinguish a
+  genuinely fast level 9 from a slow one; it's a proxy for "how far this
+  comp typically levels," not leveling *speed*.
 
 ## Setup
 

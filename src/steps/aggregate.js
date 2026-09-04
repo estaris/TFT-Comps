@@ -1,17 +1,20 @@
 import { round } from '../utils.js';
-import { classifyParticipant, isSynergyTrait, prettifyId } from './classifyComps.js';
+import { classifyLevelingPattern, classifyParticipant, isSynergyTrait, prettifyId } from './classifyComps.js';
 
 // Below this play rate (fraction of a comp's boards), a unit/trait is
 // treated as flex/noise rather than part of the comp's identifiable board.
 const MIN_UNIT_PLAY_RATE = 0.15;
 const MIN_ITEM_PLAY_RATE = 0.15;
 
-function topStyle(styleCounts) {
+// Most common key in a Map(key -> count) -- used both for a trait's typical
+// tier (bronze/silver/gold/prismatic) and, below, its typical active unit
+// count and a comp's typical leveling pattern.
+function mostCommon(counts) {
   let best = null;
   let bestCount = -1;
-  for (const [style, count] of styleCounts) {
+  for (const [key, count] of counts) {
     if (count > bestCount) {
-      best = style;
+      best = key;
       bestCount = count;
     }
   }
@@ -58,20 +61,24 @@ function summarizeUnits(members, { topUnitsPerComp, topItemsPerUnit }) {
 
 // Tallies active synergy traits across a comp's boards, e.g. for showing
 // bronze/silver/gold/prismatic trait pills alongside the board preview.
+// `numUnits` is the trait's typical active unit count (e.g. 3 for a comp
+// that usually hits Elderwood's 3-unit breakpoint) -- more meaningful to a
+// player deciding what to build toward than the raw play-rate percentage.
 function summarizeTraits(members) {
   const totalBoards = members.length;
-  const traitStats = new Map(); // name -> { count, styleCounts: Map(style -> count) }
+  const traitStats = new Map(); // name -> { count, styleCounts, numUnitsCounts }
 
   for (const m of members) {
     for (const t of m.traits || []) {
       if (t.tierCurrent <= 0 || !isSynergyTrait(t.name)) continue;
       let stat = traitStats.get(t.name);
       if (!stat) {
-        stat = { count: 0, styleCounts: new Map() };
+        stat = { count: 0, styleCounts: new Map(), numUnitsCounts: new Map() };
         traitStats.set(t.name, stat);
       }
       stat.count += 1;
       stat.styleCounts.set(t.style, (stat.styleCounts.get(t.style) || 0) + 1);
+      stat.numUnitsCounts.set(t.numUnits, (stat.numUnitsCounts.get(t.numUnits) || 0) + 1);
     }
   }
 
@@ -79,9 +86,22 @@ function summarizeTraits(members) {
     .map(([name, stat]) => ({
       id: prettifyId(name),
       playRate: round(stat.count / totalBoards, 4),
-      style: topStyle(stat.styleCounts),
+      style: mostCommon(stat.styleCounts),
+      numUnits: mostCommon(stat.numUnitsCounts),
     }))
     .sort((a, b) => b.playRate - a.playRate);
+}
+
+// A comp's typical leveling pattern (2-Cost Reroll / 3-Cost Reroll / Fast 8
+// / Fast 9), as the most common per-participant classification among its
+// members -- see classifyLevelingPattern for the derivation and its caveats.
+function summarizeLevelingPattern(members) {
+  const counts = new Map();
+  for (const m of members) {
+    const pattern = classifyLevelingPattern(m);
+    counts.set(pattern, (counts.get(pattern) || 0) + 1);
+  }
+  return mostCommon(counts);
 }
 
 // Step 6: group participants by comp, compute avg placement/top-4 rate/play
@@ -107,6 +127,7 @@ export function aggregateComps(participants, { topTraitCount, topUnitsPerComp = 
       top4Rate: round(top4Count / playCount, 4),
       traits: summarizeTraits(members),
       units: summarizeUnits(members, { topUnitsPerComp, topItemsPerUnit }),
+      levelingPattern: summarizeLevelingPattern(members),
     };
   }
 

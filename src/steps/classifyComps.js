@@ -70,3 +70,25 @@ export function classifyParticipant(participant, { topTraitCount = 2 } = {}) {
   if (traitPart && carryPart) return `${traitPart} (${carryPart})`;
   return traitPart || carryPart || 'Other';
 }
+
+// Classifies one participant's leveling pattern -- the standard TFT
+// vocabulary for "what economy plan got you this board": 2-Cost Reroll,
+// 3-Cost Reroll, Fast 8, or Fast 9.
+//
+// Match-v1 only gives a final snapshot (final board, final level), not a
+// turn-by-turn history, so this is a proxy rather than a direct read of
+// "leveled to 8 at 4-2": a 3-starred carry whose *whole* board never goes
+// above that carry's cost is a strong, standard signal for a deliberate
+// reroll strategy (organically 3-starring a 3+ cost unit without rerolling
+// for it is rare); everything else is read by the final level reached.
+export function classifyLevelingPattern(participant) {
+  const units = participant.units || [];
+  const carry = pickCarry(units);
+  const maxRarity = units.reduce((max, u) => Math.max(max, u.rarity ?? 0), 0);
+
+  if (carry && carry.tier >= 3) {
+    if (carry.rarity <= 1 && maxRarity <= 1) return 'reroll2'; // 1/2-cost carry, no unit above 2-cost on board
+    if (carry.rarity === 2 && maxRarity <= 2) return 'reroll3'; // 3-cost carry, no unit above 3-cost on board
+  }
+  return (participant.level ?? 0) >= 9 ? 'fast9' : 'fast8';
+}

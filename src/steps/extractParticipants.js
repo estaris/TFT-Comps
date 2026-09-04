@@ -45,6 +45,7 @@ export function extractParticipants(match, { includeAllParticipants = true, seed
       gameVersion,
       puuid: p.puuid,
       placement: p.placement,
+      level: p.level,
       units: dedupeUnits(
         (p.units || []).map((u) => ({
           characterId: u.character_id,
