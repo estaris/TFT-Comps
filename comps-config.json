@@ -1,0 +1,28 @@
+{
+  "_readme": [
+    "This file defines the named TFT comp archetypes the script classifies match participants into.",
+    "There is no official Riot API for 'named comps' -- sites like tactics.tools maintain these by hand",
+    "each patch, so you need to fill this in yourself for the set/patch you're analyzing.",
+    "",
+    "For each archetype, list its 'core' traits and/or units -- the pieces that define the comp and",
+    "distinguish it from others (not every unit/item flex slot). A participant is classified into the",
+    "archetype whose core traits+units it matches the highest fraction of, as long as that fraction is",
+    "at least MIN_COMP_SCORE (see .env.example). Anything below that threshold is bucketed as 'Other'.",
+    "",
+    "coreTraits / coreUnits must use Riot's internal IDs exactly as they appear in match data, e.g.",
+    "'TFT_TRAIT_...' / trait API names, and 'TFT_...' champion IDs. Pull one real match with this",
+    "script's cache (.cache/*.json) or Data Dragon's tft-trait.json / tft-champion.json to find the",
+    "exact strings for the current set.",
+    "",
+    "The single entry below is a PLACEHOLDER to document the schema -- replace it (and add more) with",
+    "real archetypes, e.g. mirrored from https://tactics.tools/team-compositions for the current patch."
+  ],
+  "archetypes": [
+    {
+      "name": "EXAMPLE: Replace Me",
+      "coreTraits": ["TFT_TRAIT_ExampleTraitA", "TFT_TRAIT_ExampleTraitB"],
+      "coreUnits": ["TFT_ExampleCarryUnit"],
+      "notes": "Placeholder archetype. Delete once real archetypes are added; until then every participant will likely score low against this and fall into 'Other'."
+    }
+  ]
+}

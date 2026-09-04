@@ -1,0 +1,98 @@
+import { writeFile } from 'fs/promises';
+
+import { loadConfig } from './src/config.js';
+import { createRiotClient } from './src/riotClient.js';
+import { createCache } from './src/cache.js';
+import { getChallengerPlayers } from './src/steps/getChallengers.js';
+import { attachPuuids } from './src/steps/getPuuids.js';
+import { getMatchIdsForPuuid, getMatchDetails } from './src/steps/getMatches.js';
+import { extractParticipants } from './src/steps/extractParticipants.js';
+import { filterToCurrentPatch } from './src/steps/filterPatch.js';
+import { loadArchetypes } from './src/steps/classifyComps.js';
+import { aggregateComps } from './src/steps/aggregate.js';
+
+async function main() {
+  const config = loadConfig();
+  const riotFetch = createRiotClient(config).riotFetch;
+  const cache = createCache(config.cacheDir, config.useCache);
+
+  console.log(
+    `Config: platform=${config.platform} queue=${config.queue} maxPlayers=${config.maxPlayers} ` +
+      `matchesPerPlayer=${config.matchesPerPlayer} dryRun=${config.dryRun}`
+  );
+
+  // Step 1: Challenger ladder.
+  console.log('Fetching Challenger ladder...');
+  const challengerEntries = await getChallengerPlayers({ riotFetch, config });
+  console.log(`Sampling ${challengerEntries.length} Challenger players.`);
+
+  // Step 2: PUUIDs.
+  console.log('Resolving PUUIDs...');
+  const players = await attachPuuids({ entries: challengerEntries, riotFetch, config, cache });
+  const seedPuuids = new Set(players.map((p) => p.puuid));
+
+  if (config.dryRun) {
+    console.log(`Dry run: resolved ${players.length} players, stopping before match calls.`);
+    console.log(players.slice(0, 3));
+    return;
+  }
+
+  // Step 3a: recent match IDs per player, deduped (Challenger players share
+  // lobbies with each other constantly).
+  console.log('Fetching recent match IDs...');
+  const matchIdSet = new Set();
+  for (const player of players) {
+    const ids = await getMatchIdsForPuuid({ puuid: player.puuid, riotFetch, config });
+    for (const id of ids) matchIdSet.add(id);
+  }
+  const matchIds = [...matchIdSet];
+  console.log(`${matchIds.length} unique matches to fetch.`);
+
+  // Step 3b + 4: full match details -> extracted participants.
+  console.log('Fetching match details and extracting participants...');
+  const allParticipants = [];
+  let fetched = 0;
+  for (const matchId of matchIds) {
+    const match = await getMatchDetails({ matchId, riotFetch, config, cache });
+    const participants = extractParticipants(match, {
+      includeAllParticipants: config.includeAllParticipants,
+      seedPuuids,
+    });
+    allParticipants.push(...participants);
+
+    fetched += 1;
+    if (fetched % 25 === 0 || fetched === matchIds.length) {
+      console.log(`  ${fetched}/${matchIds.length} matches processed`);
+    }
+  }
+  console.log(`Extracted ${allParticipants.length} participant records.`);
+
+  // Step 6a: filter to current patch.
+  const { currentPatch, filtered, versionCounts } = filterToCurrentPatch(allParticipants);
+  console.log(`Detected current patch: ${currentPatch}`);
+  console.log('Version breakdown:', versionCounts);
+  console.log(`${filtered.length} participant records on current patch.`);
+
+  // Step 5 + 6b: classify into comps and aggregate.
+  const archetypes = loadArchetypes(config.compsConfigFile);
+  const comps = aggregateComps(filtered, archetypes, config.minCompScore);
+
+  const output = {
+    generatedAt: new Date().toISOString(),
+    platform: config.platform,
+    queue: config.queue,
+    currentPatch,
+    playersSampled: players.length,
+    matchesFetched: matchIds.length,
+    participantsAnalyzed: filtered.length,
+    comps,
+  };
+
+  await writeFile(config.outputFile, JSON.stringify(output, null, 2));
+  console.log(`Wrote ${Object.keys(comps).length} comps to ${config.outputFile}`);
+}
+
+main().catch((err) => {
+  console.error('Fatal error:', err.stack || err.message);
+  process.exitCode = 1;
+});

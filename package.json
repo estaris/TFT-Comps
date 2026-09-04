@@ -1,0 +1,15 @@
+{
+  "name": "tft-comp-stats",
+  "version": "1.0.0",
+  "description": "Pulls Challenger TFT match data from the Riot Games API and aggregates it into comp (team composition) win/placement stats.",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node index.js",
+    "dry-run": "DRY_RUN=true node index.js"
+  }
+}
