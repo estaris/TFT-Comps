@@ -10,6 +10,11 @@
   },
   "scripts": {
     "start": "node index.js",
-    "dry-run": "DRY_RUN=true node index.js"
+    "dry-run": "DRY_RUN=true node index.js",
+    "fetch-icons": "node fetch-icons.js"
+  },
+  "dependencies": {
+    "sharp": "^0.35.4",
+    "undici": "^8.10.2"
   }
 }

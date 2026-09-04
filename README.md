@@ -154,6 +154,37 @@ average star level and most-played items — both lists are capped and
 noise-filtered by `TOP_UNITS_PER_COMP`/`TOP_ITEMS_PER_UNIT` and a minimum
 play-rate threshold, so one-off flex picks don't clutter the board summary.
 
+## Icons (`icons.json`)
+
+```bash
+npm run fetch-icons
+```
+
+Fetches real champion/item/trait icons from Riot's [Data
+Dragon](https://developer.riotgames.com/docs/lol#data-dragon) for every
+unit/item/trait seen in the match cache (`CACHE_DIR`), and writes them to
+`ICONS_OUTPUT_FILE` (default `icons.json`) as base64 data URIs keyed by the
+same prettified names `comps.json` uses — a consuming front end can look up
+`icons.units['Jinx']` etc. and fall back to a generic badge when a key is
+missing.
+
+This is separate from `index.js`/`comps.json`:
+
+- It needs network access to `ddragon.leagueoflegends.com`, not just the two
+  Riot API hosts, and Data Dragon has none of the Riot API's rate limits, so
+  there's no need to route it through `RIOT_API_KEY` or the rate limiter.
+- Icons only need re-fetching when the set/patch changes, not on every
+  `comps.json` run — run it once after your first real pull, then only
+  again after Riot ships new assets.
+- Not every ID resolves: neutral/jungle-monster units (krugs, Scuttle Crab,
+  etc.) aren't real champions and have no Data Dragon entry, so they're
+  just absent from `icons.json` — expected, not a bug.
+- Champion icons specifically require cropping Data Dragon's shared sprite
+  sheets (`img/sprite/<file>.png`) at each champion's `x/y/w/h` — its
+  per-champion `image.full` for this API version points at splash art, not
+  an icon. See `src/steps/fetchIcons.js` if a future Data Dragon version
+  changes this again.
+
 ## Notes / caveats
 
 - **Rate limits**: a development key (100 req/2min) means a run of 50
@@ -171,3 +202,10 @@ play-rate threshold, so one-off flex picks don't clutter the board summary.
 - **Queue filtering**: match extraction only keeps games on Ranked TFT
   (`queue_id === 1100`) even if a player's recent match history includes
   Hyper Roll, Double Up, or normals.
+- **Network access for icons**: in a sandboxed/restricted environment,
+  `npm run fetch-icons` additionally needs `ddragon.leagueoflegends.com`
+  allowed outbound (`index.js` only ever talks to the two Riot API hosts).
+  If your environment's outbound HTTP(S) goes through a proxy that Node's
+  native `fetch` doesn't pick up automatically from `HTTPS_PROXY`,
+  `fetch-icons.js` already points it at `undici`'s `ProxyAgent` when that
+  env var is set.

@@ -2,4 +2,5 @@ node_modules/
 .env
 .cache/
 comps.json
+icons.json
 *.log
