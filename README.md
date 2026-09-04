@@ -1,17 +1,21 @@
 # TFT Comp Stats
 
-Pulls Challenger-tier TFT match data from the Riot Games API and aggregates it
-into per-comp stats (average placement, top-4 rate, play count), filtered to
-the current patch.
+Pulls apex-tier (Challenger + Grandmaster by default) TFT match data from the
+Riot Games API and aggregates it into per-comp stats (average placement,
+top-4 rate, play count, and a typical board of units/items), filtered to the
+current patch.
 
 ## Pipeline
 
-1. **tft-league-v1** — fetch the Challenger ladder for a platform (e.g. `NA1`).
-2. **PUUIDs** — Challenger entries usually already carry `puuid`; falls back
-   to a `tft-summoner-v1` lookup by `summonerId` when they don't.
+1. **tft-league-v1** — fetch the apex ladder(s) for a platform (e.g. `NA1`).
+   Challenger alone can be a thin sample on some platforms/queues, so this
+   pools it with Grandmaster (configurable via `LEAGUE_TIERS`) for a larger,
+   still high-elo pool.
+2. **PUUIDs** — ladder entries usually already carry `puuid`; falls back to a
+   `tft-summoner-v1` lookup by `summonerId` when they don't.
 3. **tft-match-v1** — fetch each sampled player's recent ranked match IDs
-   (deduped across players, since Challenger players share lobbies), then
-   full match details for each unique match.
+   (deduped across players, since apex-tier players share lobbies), then full
+   match details for each unique match.
 4. **Extraction** — pull each participant's units, traits, augments, and
    placement out of the match details. By default this keeps all 8
    participants per match (not just the sampled players), since match
@@ -21,9 +25,10 @@ the current patch.
    `game_version` across everything pulled, and drops anything else (guards
    against a run spanning a patch boundary).
 6. **Comp classification + aggregation** — classifies each participant into
-   a comp name derived from their own board (see below) and computes
-   `avgPlacement`, `top4Rate`, and `playCount` per comp, writing the result
-   to `comps.json`.
+   a comp name derived from their own board (see below), computes
+   `avgPlacement`, `top4Rate`, and `playCount` per comp, and summarizes each
+   comp's typical board (most-played units and, per unit, most-played items),
+   writing the result to `comps.json`.
 
 ## Setup
 
@@ -49,7 +54,7 @@ that route).
 DRY_RUN=true node --env-file=.env index.js
 ```
 
-This runs steps 1-2 only (Challenger ladder + PUUID resolution) and stops
+This runs steps 1-2 only (apex ladder(s) + PUUID resolution) and stops
 before any match calls, so you can confirm your API key/platform/queue are
 right without burning your match-detail rate limit budget.
 
@@ -86,17 +91,22 @@ All via environment variables — see `.env.example` for the full list and
 defaults, including:
 
 - `TFT_PLATFORM`, `TFT_QUEUE` — which ladder/queue to sample.
-- `MAX_PLAYERS`, `MATCHES_PER_PLAYER` — sample size caps, since pulling the
-  entire Challenger ladder's full match history is thousands of API calls.
+- `LEAGUE_TIERS` — which apex tiers to pool players from (`CHALLENGER`,
+  `GRANDMASTER`, `MASTER`), comma-separated. Defaults to Challenger +
+  Grandmaster; add Master too if you need an even larger sample.
+- `MAX_PLAYERS`, `MATCHES_PER_PLAYER` — sample size caps, since pulling every
+  apex-tier player's full match history is thousands of API calls.
 - `RATE_LIMIT_PER_SECOND`, `RATE_LIMIT_PER_2MIN` — tuned just under a
   development key's limits (20/1s, 100/2min) by default; raise if you have a
   production/personal key with higher limits.
 - `USE_CACHE`, `CACHE_DIR` — match details and summoner lookups are cached
   to disk (immutable data) so reruns don't re-spend rate limit budget.
 - `INCLUDE_ALL_PARTICIPANTS` — set `false` to only analyze the sampled
-  Challenger players themselves rather than all 8 per match.
+  apex-tier players themselves rather than all 8 per match.
 - `TOP_TRAIT_COUNT` — how many top active traits to fold into each
   auto-generated comp name (see "Defining comps" above).
+- `TOP_UNITS_PER_COMP`, `TOP_ITEMS_PER_UNIT` — how many units (and items per
+  unit) to keep in each comp's board summary (see "Output" below).
 
 ## Output (`comps.json`)
 
@@ -110,17 +120,50 @@ defaults, including:
   "matchesFetched": 340,
   "participantsAnalyzed": 2513,
   "comps": {
-    "Sniper + Edgelord (Jinx)": { "playCount": 214, "avgPlacement": 4.12, "top4Rate": 0.57 },
-    "Other": { "playCount": 8, "avgPlacement": 4.51, "top4Rate": 0.49 }
+    "Sniper + Edgelord (Jinx)": {
+      "playCount": 214,
+      "avgPlacement": 4.12,
+      "top4Rate": 0.57,
+      "traits": [
+        { "id": "Sniper", "playRate": 1.0, "style": 3 },
+        { "id": "Edgelord", "playRate": 0.94, "style": 3 }
+      ],
+      "units": [
+        {
+          "id": "Jinx",
+          "rarity": 3,
+          "playRate": 0.98,
+          "avgStar": 2.1,
+          "items": [
+            { "id": "Giant Slayer", "playRate": 0.71 },
+            { "id": "Infinity Edge", "playRate": 0.54 }
+          ]
+        }
+      ]
+    },
+    "Other": { "playCount": 8, "avgPlacement": 4.51, "top4Rate": 0.49, "traits": [], "units": [] }
   }
 }
 ```
+
+`traits` lists each comp's active synergy traits by how often they show up
+across that comp's boards (`playRate`), with `style` being Riot's tier level
+(`1`=bronze, `2`=silver, `3`=gold, `4`=prismatic). `units` lists the comp's
+most-played units (`rarity` is 0-indexed cost, i.e. `0` = 1-cost) with their
+average star level and most-played items — both lists are capped and
+noise-filtered by `TOP_UNITS_PER_COMP`/`TOP_ITEMS_PER_UNIT` and a minimum
+play-rate threshold, so one-off flex picks don't clutter the board summary.
 
 ## Notes / caveats
 
 - **Rate limits**: a development key (100 req/2min) means a run of 50
   players × 10 matches can realistically take several minutes — this is
   expected, not a hang. Watch the console progress logs.
+- **Sample size**: Challenger alone can be a very small ladder on some
+  platforms (sometimes just a handful of players depending on the season),
+  which is why `LEAGUE_TIERS` defaults to Challenger + Grandmaster. If a run
+  still only samples a handful of players, check the ladder size for your
+  platform/queue before assuming something's broken.
 - **Region routing**: `src/regions.js` maps platform → regional routing
   (`americas` / `europe` / `asia` / `sea`) for match-v1 calls. Riot has
   reshuffled this mapping before (e.g. OCE); update it there if you see

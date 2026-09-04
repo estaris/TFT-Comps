@@ -14,7 +14,7 @@
 // These don't represent a shared team synergy, so they're excluded from the
 // trait signature -- otherwise most boards would get tagged with whichever
 // single-champion trait they happen to include.
-function isSynergyTrait(name) {
+export function isSynergyTrait(name) {
   return !/uniquetrait/i.test(name);
 }
 

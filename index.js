@@ -3,7 +3,7 @@ import { writeFile } from 'fs/promises';
 import { loadConfig } from './src/config.js';
 import { createRiotClient } from './src/riotClient.js';
 import { createCache } from './src/cache.js';
-import { getChallengerPlayers } from './src/steps/getChallengers.js';
+import { getApexPlayers } from './src/steps/getLadder.js';
 import { attachPuuids } from './src/steps/getPuuids.js';
 import { getMatchIdsForPuuid, getMatchDetails } from './src/steps/getMatches.js';
 import { extractParticipants } from './src/steps/extractParticipants.js';
@@ -16,18 +16,18 @@ async function main() {
   const cache = createCache(config.cacheDir, config.useCache);
 
   console.log(
-    `Config: platform=${config.platform} queue=${config.queue} maxPlayers=${config.maxPlayers} ` +
-      `matchesPerPlayer=${config.matchesPerPlayer} dryRun=${config.dryRun}`
+    `Config: platform=${config.platform} queue=${config.queue} tiers=${config.leagueTiers.join(',')} ` +
+      `maxPlayers=${config.maxPlayers} matchesPerPlayer=${config.matchesPerPlayer} dryRun=${config.dryRun}`
   );
 
-  // Step 1: Challenger ladder.
-  console.log('Fetching Challenger ladder...');
-  const challengerEntries = await getChallengerPlayers({ riotFetch, config });
-  console.log(`Sampling ${challengerEntries.length} Challenger players.`);
+  // Step 1: apex ladder(s).
+  console.log(`Fetching ${config.leagueTiers.join(' + ')} ladder(s)...`);
+  const apexEntries = await getApexPlayers({ riotFetch, config });
+  console.log(`Sampling ${apexEntries.length} players.`);
 
   // Step 2: PUUIDs.
   console.log('Resolving PUUIDs...');
-  const players = await attachPuuids({ entries: challengerEntries, riotFetch, config, cache });
+  const players = await attachPuuids({ entries: apexEntries, riotFetch, config, cache });
   const seedPuuids = new Set(players.map((p) => p.puuid));
 
   if (config.dryRun) {
@@ -36,7 +36,7 @@ async function main() {
     return;
   }
 
-  // Step 3a: recent match IDs per player, deduped (Challenger players share
+  // Step 3a: recent match IDs per player, deduped (apex-tier players share
   // lobbies with each other constantly).
   console.log('Fetching recent match IDs...');
   const matchIdSet = new Set();
@@ -73,7 +73,11 @@ async function main() {
   console.log(`${filtered.length} participant records on current patch.`);
 
   // Step 5 + 6b: classify into comps (by trait signature + carry unit) and aggregate.
-  const comps = aggregateComps(filtered, { topTraitCount: config.topTraitCount });
+  const comps = aggregateComps(filtered, {
+    topTraitCount: config.topTraitCount,
+    topUnitsPerComp: config.topUnitsPerComp,
+    topItemsPerUnit: config.topItemsPerUnit,
+  });
 
   const output = {
     generatedAt: new Date().toISOString(),

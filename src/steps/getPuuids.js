@@ -1,4 +1,4 @@
-// Step 2: attach a PUUID to every Challenger entry.
+// Step 2: attach a PUUID to every apex-tier ladder entry.
 //
 // Recent TFT League entries already include `puuid` directly; this falls
 // back to a summoner-v1 lookup by summonerId for API responses/versions
@@ -15,7 +15,7 @@ export async function attachPuuids({ entries, riotFetch, config, cache }) {
 
     if (!entry.summonerId) {
       console.warn(
-        `Skipping Challenger entry with neither puuid nor summonerId: ${JSON.stringify(entry)}`
+        `Skipping ladder entry with neither puuid nor summonerId: ${JSON.stringify(entry)}`
       );
       continue;
     }

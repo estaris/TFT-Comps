@@ -22,10 +22,16 @@ export function loadConfig(env = process.env) {
     apiKey,
     platform: (env.TFT_PLATFORM || 'NA1').toUpperCase(),
     queue: env.TFT_QUEUE || 'RANKED_TFT',
+    leagueTiers: (env.LEAGUE_TIERS || 'CHALLENGER,GRANDMASTER')
+      .split(',')
+      .map((t) => t.trim().toUpperCase())
+      .filter(Boolean),
     maxPlayers: int(env.MAX_PLAYERS, 50),
     matchesPerPlayer: int(env.MATCHES_PER_PLAYER, 10),
     outputFile: env.OUTPUT_FILE || 'comps.json',
     topTraitCount: int(env.TOP_TRAIT_COUNT, 2),
+    topUnitsPerComp: int(env.TOP_UNITS_PER_COMP, 8),
+    topItemsPerUnit: int(env.TOP_ITEMS_PER_UNIT, 3),
     includeAllParticipants: bool(env.INCLUDE_ALL_PARTICIPANTS, true),
     useCache: bool(env.USE_CACHE, true),
     cacheDir: env.CACHE_DIR || '.cache',

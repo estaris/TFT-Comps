@@ -3,11 +3,29 @@
 // recent match history might include.
 const RANKED_TFT_QUEUE_ID = 1100;
 
+// Some environments' match data lists every intermediate merge-copy of a
+// unit as its own entry rather than one merged entry per board slot -- e.g.
+// a 3-star unit shows up as three entries (tier 3, 2, 1 of the same
+// characterId), with items only ever present on the highest-tier one.
+// Left alone, this both overcounts how often a unit/item was played and
+// drags its average star level toward 1. Collapse back down to one entry
+// per unit, keeping the highest tier (tiebroken by item count).
+function dedupeUnits(units) {
+  const byId = new Map();
+  for (const u of units) {
+    const existing = byId.get(u.characterId);
+    if (!existing || u.tier > existing.tier || (u.tier === existing.tier && u.items.length > existing.items.length)) {
+      byId.set(u.characterId, u);
+    }
+  }
+  return [...byId.values()];
+}
+
 // Step 4: pull each participant's units, traits, augments, and placement
 // out of a raw match-v1 response.
 //
 // By default this extracts all 8 participants per match (not just the
-// sampled Challenger seed player) since match details already include
+// sampled apex-tier seed player) since match details already include
 // everyone, and they're overwhelmingly other high-elo players too --
 // this meaningfully increases sample size for comp stats. Set
 // INCLUDE_ALL_PARTICIPANTS=false to restrict to only the seed players.
@@ -27,12 +45,14 @@ export function extractParticipants(match, { includeAllParticipants = true, seed
       gameVersion,
       puuid: p.puuid,
       placement: p.placement,
-      units: (p.units || []).map((u) => ({
-        characterId: u.character_id,
-        tier: u.tier,
-        rarity: u.rarity,
-        items: u.itemNames || u.items || [],
-      })),
+      units: dedupeUnits(
+        (p.units || []).map((u) => ({
+          characterId: u.character_id,
+          tier: u.tier,
+          rarity: u.rarity,
+          items: u.itemNames || u.items || [],
+        }))
+      ),
       traits: (p.traits || []).map((t) => ({
         name: t.name,
         numUnits: t.num_units,
