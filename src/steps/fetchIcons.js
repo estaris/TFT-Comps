@@ -5,7 +5,6 @@ import sharp from 'sharp';
 import { prettifyId } from './classifyComps.js';
 
 const DDRAGON = 'https://ddragon.leagueoflegends.com';
-const COMMUNITY_DRAGON = 'https://raw.communitydragon.org';
 
 // Icons are resized down to roughly the size they're actually displayed at
 // in the dashboard, to keep the embedded payload small.
@@ -122,47 +121,6 @@ async function fetchChampionIcons(ids, byId, version, size) {
   return out;
 }
 
-// TFT's in-client Team Planner accepts a pasted "team code" that pre-loads
-// champions onto your planning board. The wire format isn't published by
-// Riot -- this reconstructs the community-reverse-engineered scheme (see
-// README's "Team Planner codes" section): sort every champion in the
-// currently-live set alphabetically by character_id, and each champion's
-// code is its 1-based rank as 2-digit hex. A full code is then
-// `01` + each unit's rank (padded to 10 slots with `00`) + the set id, e.g.
-// `01011229...00TFTSet18`. Unverified against the live client -- flagged as
-// beta in the dashboard.
-async function fetchTeamPlannerCodes(observedUnitIds) {
-  const data = await fetchJson(
-    `${COMMUNITY_DRAGON}/latest/plugins/rcp-be-lol-game-data/global/default/v1/tftchampions-teamplanner.json`
-  );
-
-  // The file carries a bucket per TFT set (old sets linger for historical
-  // match compatibility). Pick whichever bucket's champion list overlaps
-  // best with what's actually in the match cache, rather than hardcoding a
-  // set name that'll go stale next rotation.
-  let bestSetId = null;
-  let bestIds = null;
-  let bestOverlap = 0;
-  for (const [setId, champs] of Object.entries(data)) {
-    const ids = champs.map((c) => c.character_id);
-    const overlap = ids.filter((id) => observedUnitIds.has(id)).length;
-    if (overlap > bestOverlap) {
-      bestOverlap = overlap;
-      bestSetId = setId;
-      bestIds = ids;
-    }
-  }
-  if (!bestSetId) return null; // nothing in the match cache matched any known set
-
-  const sortedIds = [...bestIds].sort();
-  const codes = {};
-  sortedIds.forEach((id, i) => {
-    if (!observedUnitIds.has(id)) return; // keep the payload to what's actually used, like the icon maps above
-    codes[prettifyId(id)] = (i + 1).toString(16).padStart(2, '0').toUpperCase();
-  });
-  return { setId: bestSetId, codes };
-}
-
 // Fetches a small icon set (base64 data URIs, keyed by the same prettified
 // names the dashboard already renders) for every unit/item/trait seen in
 // the match cache. Not part of the rate-limited Riot pipeline -- Data
@@ -199,18 +157,5 @@ export async function fetchIcons({ cacheDir }) {
       '(unmatched IDs -- e.g. neutral/jungle-monster units -- keep the dashboard\'s generic badge).'
   );
 
-  console.log('Fetching Team Planner codes (beta, unofficial format)...');
-  let teamPlanner = null;
-  try {
-    teamPlanner = await fetchTeamPlannerCodes(units);
-    console.log(
-      teamPlanner
-        ? `Resolved Team Planner codes: ${Object.keys(teamPlanner.codes).length}/${units.size} units (set ${teamPlanner.setId}).`
-        : 'No Team Planner set matched the match cache -- skipping.'
-    );
-  } catch (err) {
-    console.warn(`  skipping Team Planner codes: ${err.message}`);
-  }
-
-  return { ddragonVersion: version, units: unitIcons, items: itemIcons, traits: traitIcons, teamPlanner };
+  return { ddragonVersion: version, units: unitIcons, items: itemIcons, traits: traitIcons };
 }
