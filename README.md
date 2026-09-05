@@ -218,19 +218,28 @@ baseline, not just "is it popular":
   "currentPatch": "14.18.xxx",
   "currentSet": 18,
   "participantsAnalyzed": 2513,
-  "minGamesWith": 8,
-  "minGamesWithout": 8,
+  "minGamesWith": 15,
+  "minGamesWithout": 20,
   "synergies": [
     {
       "unit": "Master Yi",
       "rarity": 2,
       "item": "Brawler Emblem",
       "itemType": "emblem",
-      "gamesWith": 12,
-      "gamesWithout": 187,
-      "avgPlacementWith": 2.83,
-      "avgPlacementWithout": 4.61,
-      "placementDelta": 1.78
+      "gamesWith": 61,
+      "gamesWithout": 154,
+      "avgPlacementWith": 3.72,
+      "avgPlacementWithout": 4.14,
+      "placementDelta": 0.42,
+      "topComp": {
+        "name": "Brawler + Adaptor (Master Yi)",
+        "playCount": 31,
+        "avgPlacement": 3.39,
+        "top4Rate": 0.58,
+        "traits": [ /* same shape as a comps.json entry's traits */ ],
+        "units": [ /* same shape as a comps.json entry's units */ ],
+        "levelingPattern": "reroll3"
+      }
     }
   ]
 }
@@ -242,7 +251,27 @@ better). Both `gamesWith` and `gamesWithout` are gated by
 `MIN_GAMES_WITH_ITEM`/`MIN_GAMES_WITHOUT_ITEM` so a pairing only shows up
 once both sides of the comparison have a real sample — a unit that's only
 ever been seen holding an item has no meaningful "without" baseline to
-compare against, and vice versa.
+compare against, and vice versa. Both default fairly strict (15/20): this
+output is meant for a quick, confident glance while picking between offered
+items, not a long tail of 8-game flukes.
+
+Only 1-4 cost units are considered (`MAX_CONDITIONAL_RARITY` in the same
+file) — a 5-cost is itemized as a build-around almost every game it's
+played regardless of emblem/artifact, so the delta mostly measures "did this
+player hit their 5-cost" rather than "did this item unlock something," and
+the resulting signal isn't actionable the way it is for cheaper units.
+
+`topComp` is the single most-played comp among a pairing's "with" games,
+aggregated by `aggregateComps` grouped by carry unit alone (coarser than
+`comps.json`'s trait+carry grouping — a single pairing is a much smaller
+slice of the data, and grouping by trait signature too fragments it into
+many near-duplicate one-off boards). Its display name is then rebuilt from
+that group's own top traits, so it reads the same as a `comps.json` name
+(e.g. `"Brawler + Adaptor (Master Yi)"`). `playCount` here is how many of
+the pairing's `gamesWith` games actually matched this one comp — a low
+ratio against `gamesWith` means the pairing doesn't have one dominant board,
+just several. `topComp` is `null` if the pairing has no participants to
+aggregate (shouldn't happen given `minGamesWith` gates on this same set).
 
 Emblems/artifacts are identified by a substring check on Riot's raw item id
 (`conditionalItemType` in the same file) rather than a hardcoded item list,
