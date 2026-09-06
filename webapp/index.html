@@ -1,76 +1,18 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Rewards Ledger</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Archivo:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css" />
-</head>
-<body>
-  <div class="app">
-    <header class="masthead">
-      <h1>Rewards Ledger</h1>
-      <p class="masthead__tagline">Match a card to how you actually spend, or find the sign-up bonus worth chasing next.</p>
-    </header>
-
-    <nav class="tabs" role="tablist">
-      <button type="button" class="tab-btn tab-btn--active" data-tab="category" role="tab">By Category</button>
-      <button type="button" class="tab-btn" data-tab="churn" role="tab">Churning — Sign-Up Bonuses</button>
-    </nav>
-
-    <main>
-      <section class="tab-panel" data-tab-panel="category">
-        <p class="panel-intro">Select the categories you spend the most in. We'll rank cards by their blended effective return across those categories.</p>
-
-        <div id="category-chips" class="chip-row"></div>
-
-        <div class="spend-control">
-          <label for="monthly-spend">Estimated monthly spend in these categories</label>
-          <div class="spend-control__input">
-            <span>$</span>
-            <input type="number" id="monthly-spend" min="0" step="50" />
-            <span>/ month</span>
-          </div>
-        </div>
-
-        <div id="category-results" class="results"></div>
-      </section>
-
-      <section class="tab-panel" data-tab-panel="churn" hidden>
-        <p class="panel-intro">Ranked by estimated sign-up bonus value. Churning works by opening cards mainly for the bonus, meeting the minimum spend, then keeping or downgrading/canceling before the next annual fee — check each issuer's eligibility rules below before applying.</p>
-
-        <div class="churn-controls">
-          <label class="checkbox-label">
-            <input type="checkbox" id="churn-no-fee" />
-            No annual fee only
-          </label>
-          <label class="checkbox-label">
-            <input type="checkbox" id="churn-include-business" checked />
-            Include business cards
-          </label>
-          <label class="select-label">
-            Sort by
-            <select id="churn-sort">
-              <option value="value">Estimated bonus value</option>
-              <option value="fee">Annual fee (lowest first)</option>
-              <option value="spend">Minimum spend required</option>
-            </select>
-          </label>
-        </div>
-
-        <div id="churn-results" class="results"></div>
-      </section>
-    </main>
-
-    <footer class="app-footer">
-      <p>Rates, bonuses, and caps are illustrative estimates based on publicly available terms and change frequently — always confirm current offers on the issuer's site before applying. Point valuations use commonly-cited estimates (Chase UR ≈2.05¢, Amex MR ≈2.0¢, Citi TY ≈1.8¢, Capital One miles ≈1.85¢); your actual redemption value may differ.</p>
-    </footer>
-  </div>
-
-  <script src="data.js"></script>
-  <script src="app.js"></script>
-</body>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Rewards Ledger — find the right card for how you spend</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Public+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
 </html>
