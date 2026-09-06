@@ -4,3 +4,5 @@ node_modules/
 comps.json
 icons.json
 *.log
+dist/
+*.tsbuildinfo

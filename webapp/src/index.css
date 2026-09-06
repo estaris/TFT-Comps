@@ -1,0 +1,33 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  /* The Artifacts host paints its own background/text directly on <body>,
+     so that's an opaque layer sitting on top of anything set on <html> —
+     the page's own ground has to be declared on body itself or the host's
+     default silently shows through instead. */
+  body {
+    @apply bg-paper text-ink dark:bg-paper-dark dark:text-ink-dark antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  ::selection {
+    @apply bg-amber-500/20;
+  }
+}
+
+@layer components {
+  .select {
+    @apply rounded-md border border-line-strong dark:border-line-dark-strong bg-white dark:bg-paper-dark-alt text-ink dark:text-ink-dark px-2 py-1.5 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500;
+  }
+}
+
+@layer utilities {
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+}
