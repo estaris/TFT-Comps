@@ -2,7 +2,17 @@ import type { Config } from 'tailwindcss';
 
 export default {
   content: ['./index.html', './src/**/*.{ts,tsx}'],
-  darkMode: 'media',
+  // Tri-state theming for the Artifacts host: an explicit data-theme="dark"
+  // (set on the root element) always wins; an explicit data-theme="light"
+  // always suppresses dark styling even if the OS prefers dark; with
+  // neither attribute present ("system"), fall back to prefers-color-scheme.
+  // Plain `darkMode: 'media'` ignores data-theme entirely, which is what
+  // caused dark-only styles (e.g. the active category chip) to render
+  // against a host-painted light background when the two disagreed.
+  darkMode: [
+    'variant',
+    ['@media (prefers-color-scheme: dark) { &:not(:is([data-theme="light"] *)) }', '&:is([data-theme="dark"] *)'],
+  ],
   theme: {
     extend: {
       colors: {

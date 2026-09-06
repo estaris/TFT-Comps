@@ -3,11 +3,12 @@
 @tailwind utilities;
 
 @layer base {
-  html {
-    @apply bg-paper text-ink dark:bg-paper-dark dark:text-ink-dark;
-  }
+  /* The Artifacts host paints its own background/text directly on <body>,
+     so that's an opaque layer sitting on top of anything set on <html> —
+     the page's own ground has to be declared on body itself or the host's
+     default silently shows through instead. */
   body {
-    @apply antialiased;
+    @apply bg-paper text-ink dark:bg-paper-dark dark:text-ink-dark antialiased;
   }
   h1,
   h2,
