@@ -95,35 +95,35 @@ function renderCategoryCard(result, rank) {
   const rateRows = breakdown.map((b) => {
     const cat = CATEGORIES.find((c) => c.id === b.catId);
     const flags = [];
-    if (b.entry.rotating) flags.push('<span class="flag flag--rotating">rotating</span>');
-    if (b.entry.choice) flags.push('<span class="flag flag--choice">choice category</span>');
+    if (b.entry.rotating) flags.push('<span class="flag">rotating, activation required</span>');
+    if (b.entry.choice) flags.push('<span class="flag">choice category</span>');
     if (b.usedFallback) flags.push('<span class="flag flag--fallback">no bonus here — base rate</span>');
     return `<div class="rate-row">
       <span class="rate-row__cat">${cat.icon} ${cat.label}</span>
       <span class="rate-row__rate">${describeRate(b.entry)}</span>
-      ${flags.join('')}
+      ${flags.length ? `<span class="rate-row__flags">${flags.join('')}</span>` : ''}
       ${b.entry.note ? `<span class="rate-row__note">${b.entry.note}</span>` : ''}
     </div>`;
   }).join('');
 
-  return `<article class="card-tile">
-    <div class="card-tile__rank">#${rank + 1}</div>
-    <div class="card-tile__main">
-      <header class="card-tile__header">
+  return `<article class="entry${rank < 3 ? ' entry--top' : ''}">
+    <div class="entry__rank mono">No. ${String(rank + 1).padStart(2, '0')}</div>
+    <div class="entry__main">
+      <header class="entry__head">
         <div>
           <h3>${card.name}</h3>
-          <p class="card-tile__issuer">${card.issuer} &middot; ${card.annualFee === 0 ? 'No annual fee' : fmtMoney(card.annualFee) + '/yr'}</p>
+          <p class="entry__meta">${card.issuer} &middot; ${card.annualFee === 0 ? 'No annual fee' : fmtMoney(card.annualFee) + '/yr'}</p>
         </div>
-        <div class="card-tile__score">
-          <span class="card-tile__score-value">${fmtPct(avgPct)}</span>
-          <span class="card-tile__score-label">avg. return</span>
+        <div class="entry__score">
+          <span class="entry__score-value mono">${fmtPct(avgPct)}</span>
+          <span class="entry__score-label">avg. return</span>
         </div>
       </header>
-      <p class="card-tile__blurb">${card.blurb}</p>
-      <div class="rate-rows">${rateRows}</div>
-      <footer class="card-tile__footer">
-        <span>Est. rewards on ${fmtMoney(state.monthlySpend)}/mo in these categories: <strong>${fmtMoney(annualEstimate)}/yr</strong></span>
-        <span class="card-tile__bonus">🎁 ${describeBonus(card.signupBonus)}</span>
+      <p class="entry__blurb">${card.blurb}</p>
+      <div class="rate-table">${rateRows}</div>
+      <footer class="entry__foot">
+        <span>On ${fmtMoney(state.monthlySpend)}/mo here: <strong>${fmtMoney(annualEstimate)}/yr</strong></span>
+        <span class="entry__bonus">Sign-up: ${describeBonus(card.signupBonus)}</span>
       </footer>
     </div>
   </article>`;
@@ -164,25 +164,25 @@ function renderChurnResults() {
 function renderChurnCard(card, rank) {
   const bonus = card.signupBonus;
   const rule = ISSUER_RULES[card.issuer];
-  return `<article class="card-tile">
-    <div class="card-tile__rank">#${rank + 1}</div>
-    <div class="card-tile__main">
-      <header class="card-tile__header">
+  return `<article class="entry${rank < 3 ? ' entry--top' : ''}">
+    <div class="entry__rank mono">No. ${String(rank + 1).padStart(2, '0')}</div>
+    <div class="entry__main">
+      <header class="entry__head">
         <div>
           <h3>${card.name}</h3>
-          <p class="card-tile__issuer">${card.issuer} &middot; ${card.annualFee === 0 ? 'No annual fee' : fmtMoney(card.annualFee) + '/yr'}${card.tags.includes('business') ? ' &middot; Business card' : ''}</p>
+          <p class="entry__meta">${card.issuer} &middot; ${card.annualFee === 0 ? 'No annual fee' : fmtMoney(card.annualFee) + '/yr'}${card.tags.includes('business') ? ' &middot; Business' : ''}</p>
         </div>
-        <div class="card-tile__score">
-          <span class="card-tile__score-value">${bonus.estValue != null ? '~' + fmtMoney(bonus.estValue) : '?'}</span>
-          <span class="card-tile__score-label">est. value</span>
+        <div class="entry__score">
+          <span class="entry__score-value mono">${bonus.estValue != null ? '~' + fmtMoney(bonus.estValue) : '?'}</span>
+          <span class="entry__score-label">est. value</span>
         </div>
       </header>
-      <p class="card-tile__blurb">${card.blurb}</p>
+      <p class="entry__blurb">${card.blurb}</p>
       <div class="bonus-detail">
-        <p><strong>${describeBonus(bonus)}</strong></p>
+        <p><strong class="mono">${describeBonus(bonus)}</strong></p>
         ${bonus.extra ? `<p class="bonus-detail__extra">${bonus.extra}</p>` : ''}
       </div>
-      ${rule ? `<p class="issuer-rule"><strong>${card.issuer} eligibility:</strong> ${rule}</p>` : ''}
+      ${rule ? `<p class="issuer-rule"><strong>${card.issuer} eligibility —</strong> ${rule}</p>` : ''}
     </div>
   </article>`;
 }
