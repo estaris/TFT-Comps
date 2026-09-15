@@ -36,6 +36,7 @@ export function extractParticipants(match, { includeAllParticipants = true, seed
   }
 
   const gameVersion = info.game_version;
+  const tftSetNumber = info.tft_set_number;
   const matchId = match.metadata?.match_id;
 
   return (info.participants || [])
@@ -43,8 +44,10 @@ export function extractParticipants(match, { includeAllParticipants = true, seed
     .map((p) => ({
       matchId,
       gameVersion,
+      tftSetNumber,
       puuid: p.puuid,
       placement: p.placement,
+      level: p.level,
       units: dedupeUnits(
         (p.units || []).map((u) => ({
           characterId: u.character_id,

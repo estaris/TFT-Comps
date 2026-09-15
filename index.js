@@ -9,6 +9,7 @@ import { getMatchIdsForPuuid, getMatchDetails } from './src/steps/getMatches.js'
 import { extractParticipants } from './src/steps/extractParticipants.js';
 import { filterToCurrentPatch } from './src/steps/filterPatch.js';
 import { aggregateComps } from './src/steps/aggregate.js';
+import { computeItemSynergies } from './src/steps/computeItemSynergies.js';
 
 async function main() {
   const config = loadConfig();
@@ -72,6 +73,15 @@ async function main() {
   console.log('Version breakdown:', versionCounts);
   console.log(`${filtered.length} participant records on current patch.`);
 
+  // `game_version` is occasionally a broken/placeholder string on Riot's
+  // end (seen live: "TFT Unreal Version ?.?.?.?") -- `tft_set_number` is a
+  // separate, reliably-populated field, so surface it too rather than only
+  // ever showing whatever game_version happens to contain.
+  const setCounts = new Map();
+  for (const p of filtered) setCounts.set(p.tftSetNumber, (setCounts.get(p.tftSetNumber) || 0) + 1);
+  const currentSet = [...setCounts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+  console.log(`Detected current set: ${currentSet}`);
+
   // Step 5 + 6b: classify into comps (by trait signature + carry unit) and aggregate.
   const comps = aggregateComps(filtered, {
     topTraitCount: config.topTraitCount,
@@ -84,6 +94,7 @@ async function main() {
     platform: config.platform,
     queue: config.queue,
     currentPatch,
+    currentSet,
     playersSampled: players.length,
     matchesFetched: matchIds.length,
     participantsAnalyzed: filtered.length,
@@ -92,6 +103,26 @@ async function main() {
 
   await writeFile(config.outputFile, JSON.stringify(output, null, 2));
   console.log(`Wrote ${Object.keys(comps).length} comps to ${config.outputFile}`);
+
+  // Step 7: conditional-item synergies (Emblems/Artifacts), independent of
+  // comp classification -- feeds the separate Conditional Comps page.
+  const itemSynergies = computeItemSynergies(filtered, {
+    minGamesWith: config.minGamesWithItem,
+    minGamesWithout: config.minGamesWithoutItem,
+  });
+  const itemSynergiesOutput = {
+    generatedAt: output.generatedAt,
+    platform: config.platform,
+    queue: config.queue,
+    currentPatch,
+    currentSet,
+    participantsAnalyzed: filtered.length,
+    minGamesWith: config.minGamesWithItem,
+    minGamesWithout: config.minGamesWithoutItem,
+    synergies: itemSynergies,
+  };
+  await writeFile(config.itemSynergiesOutputFile, JSON.stringify(itemSynergiesOutput, null, 2));
+  console.log(`Wrote ${itemSynergies.length} item synergies to ${config.itemSynergiesOutputFile}`);
 }
 
 main().catch((err) => {

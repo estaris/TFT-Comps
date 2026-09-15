@@ -3,4 +3,5 @@ node_modules/
 .cache/
 comps.json
 icons.json
+itemSynergies.json
 *.log
