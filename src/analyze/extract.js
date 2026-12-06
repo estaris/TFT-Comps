@@ -5,6 +5,7 @@ const COMPONENT_RE =
 
 export const isComponent = (itemId) => COMPONENT_RE.test(itemId);
 export const isEmblem = (itemId) => /emblem/i.test(itemId);
+export const isArtifact = (itemId) => /artifact/i.test(itemId);
 
 // Traits that only ever apply to one champion (Riot's "...UniqueTrait") say
 // nothing about the team's synergies.

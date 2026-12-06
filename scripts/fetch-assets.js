@@ -23,8 +23,8 @@ async function main() {
     }
   }
   for (const line of stats.lines) {
-    const kind = { star3: 'units', emblem: 'items', augment: 'augments', trait: 'traits' }[line.type];
-    iconIds[kind].add(line.id);
+    iconIds.items.add(line.id);
+    if (line.holder) iconIds.units.add(line.holder.id);
     [...line.adds, ...line.drops].forEach((u) => iconIds.units.add(u));
   }
 

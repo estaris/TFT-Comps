@@ -1,8 +1,12 @@
 (async function () {
   'use strict';
 
+  // The standalone preview inlines data and both pages into one document; the
+  // hosted site has one HTML file per page and fetches its JSON.
+  const bundle = window.__ROLLDOWN__ || null;
+
   async function loadData() {
-    if (window.__ROLLDOWN__) return window.__ROLLDOWN__;
+    if (bundle) return bundle;
     const [stats, assets] = await Promise.all([
       fetch('data/stats.json').then((r) => {
         if (!r.ok) throw new Error(`stats.json: ${r.status}`);
@@ -15,36 +19,40 @@
     return { stats, assets };
   }
 
+  function esc(s) {
+    return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  }
+
   let stats;
   let assets;
   try {
     ({ stats, assets } = await loadData());
   } catch (err) {
-    document.getElementById('comp-list').innerHTML =
-      `<p class="empty">No data yet. Run <code>npm run refresh</code> to pull matches, then reload. (${esc(err.message)})</p>`;
+    document.querySelector('main section').insertAdjacentHTML(
+      'beforeend',
+      `<p class="empty">No data yet. Run <code>npm run refresh</code> to pull matches, then reload. (${esc(err.message)})</p>`
+    );
     return;
   }
 
+  const TOP_N = 10;
   const LINES_PAGE = 24;
-  const TYPE_LABELS = { all: 'All', star3: '3★ units', emblem: 'Emblems', augment: 'Augments', trait: 'Trait breakpoints' };
+  const TYPE_LABELS = { all: 'All', emblem: 'Emblems', artifact: 'Artifacts' };
   const compsById = new Map(stats.comps.map((c) => [c.id, c]));
-  const minPerformingGames = Math.max(15, Math.round(stats.sample.boards * 0.01));
+  const minGames = Math.max(15, Math.round(stats.sample.boards * 0.01));
 
   const state = {
-    view: 'comps',
-    rank: 'played',
+    page: document.body.dataset.page || 'comps',
     expanded: new Set(),
     pinned: null,
     lineType: 'all',
-    lineComp: 'all',
+    lineItem: 'all',
+    lineComp: null,
     lineSort: 'lift',
     lineLimit: LINES_PAGE,
   };
 
   // ---------- helpers ----------
-  function esc(s) {
-    return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-  }
   const pct = (x) => `${Math.round(x * 100)}%`;
   const fixed = (x, d = 2) => Number(x).toFixed(d);
 
@@ -61,16 +69,15 @@
   }
   function icon(kind, id) {
     const src = assets[kind]?.[id]?.icon;
-    const label = name(kind, id);
     return src
       ? `<img class="icon" src="${src}" alt="" loading="lazy">`
-      : `<span class="fallback" aria-hidden="true">${esc(initials(label))}</span>`;
+      : `<span class="fallback" aria-hidden="true">${esc(initials(name(kind, id)))}</span>`;
   }
   function costOf(id) {
     return assets.units?.[id]?.cost || stats.units[id]?.cost || 1;
   }
-  function portrait(id, extraClass = '') {
-    return `<div class="portrait cost-${costOf(id)} ${extraClass}" title="${esc(name('units', id))}">${icon('units', id)}</div>`;
+  function portrait(id) {
+    return `<div class="portrait cost-${costOf(id)}" title="${esc(name('units', id))}">${icon('units', id)}</div>`;
   }
   function itemIcon(id) {
     return `<span class="item-icon" title="${esc(name('items', id))}">${icon('items', id)}</span>`;
@@ -80,17 +87,13 @@
     if (avgStar >= 1.6) return '★★';
     return '';
   }
-  function traitLabel(id, tier) {
-    const bp = stats.breakpoints[id]?.[tier];
-    return `${bp ? `${bp} ` : ''}${name('traits', id)}`;
-  }
   function traitChip(t) {
+    const bp = stats.breakpoints[t.id]?.[t.tier];
     const img = assets.traits?.[t.id]?.icon ? `<img src="${assets.traits[t.id].icon}" alt="">` : '';
-    return `<span class="trait s${Math.min(4, Math.max(1, t.style))}" title="On ${pct(t.rate)} of boards"><span class="hex">${img}</span>${esc(traitLabel(t.id, t.tier))}</span>`;
+    return `<span class="trait s${Math.min(4, Math.max(1, t.style))}" title="On ${pct(t.rate)} of boards"><span class="hex">${img}</span>${esc(`${bp ? `${bp} ` : ''}${name('traits', t.id)}`)}</span>`;
   }
 
-  // Readable comp names: "<signature trait> <main carry>", disambiguated
-  // when two comps would otherwise share a name.
+  // "<signature trait> <main carry>", disambiguated when two comps collide.
   const compNames = new Map();
   {
     const taken = new Map();
@@ -127,17 +130,50 @@
     return `${Math.round(hrs / 24)} days ago`;
   }
 
+  // ---------- navigation ----------
+  function pageUrl(page, hash = '') {
+    return `${page === 'lines' ? 'lines.html' : 'index.html'}${hash}`;
+  }
+  function goToComp(compId) {
+    if (bundle) {
+      state.pinned = compId;
+      state.expanded.add(compId);
+      showPage('comps');
+      document.getElementById(`comp-${compId}`)?.scrollIntoView({ block: 'start' });
+    } else {
+      location.href = pageUrl('comps', `#${compId}`);
+    }
+  }
+  function goToLines(compId) {
+    if (bundle) {
+      Object.assign(state, { lineComp: compId, lineType: 'all', lineItem: 'all', lineLimit: LINES_PAGE });
+      showPage('lines');
+    } else {
+      location.href = pageUrl('lines', `#comp=${compId}`);
+    }
+  }
+  function showPage(page) {
+    state.page = page;
+    document.querySelectorAll('[data-section]').forEach((s) => (s.hidden = s.dataset.section !== page));
+    document.querySelectorAll('.nav a').forEach((a) =>
+      a.dataset.page === page ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')
+    );
+    document.querySelectorAll('[data-notes]').forEach((n) => (n.hidden = n.dataset.notes !== page));
+    if (page === 'comps') renderComps();
+    else renderLines();
+    window.scrollTo({ top: 0 });
+  }
+
   // ---------- meta strip ----------
   function renderMeta() {
     const s = stats.sample;
     const tiers = s.tierCounts ? Object.keys(s.tierCounts).map((t) => t[0] + t.slice(1).toLowerCase()) : [];
     const tierText = tiers.length > 1 ? `${tiers[0]}–${tiers[tiers.length - 1]}` : tiers[0] || '';
+    // Match data doesn't always carry a readable version; Data Dragon's
+    // current release shares the live patch number.
+    const patch = stats.patch || assets.ddragonVersion?.split('.').slice(0, 2).join('.');
     const parts = [
-      // Match data doesn't always carry a readable version; Data Dragon's
-      // current release shares the live patch number.
-      stats.patch || assets.ddragonVersion
-        ? `Patch <b>${esc(stats.patch || assets.ddragonVersion.split('.').slice(0, 2).join('.'))}</b>`
-        : null,
+      patch ? `Patch <b>${esc(patch)}</b>` : null,
       `Set <b>${esc(stats.setNumber)}</b>`,
       `<b>${esc(stats.platform)}</b>`,
       `<b>${s.matches.toLocaleString()}</b> games · ${s.boards.toLocaleString()} boards`,
@@ -147,15 +183,12 @@
     document.getElementById('meta').innerHTML = parts.filter(Boolean).map((p) => `<span>${p}</span>`).join('');
   }
 
-  // ---------- comps ----------
-  function rankedComps() {
-    if (state.rank === 'performing') {
-      return stats.comps
-        .filter((c) => c.games >= minPerformingGames)
-        .sort((a, b) => a.adjustedPlacement - b.adjustedPlacement)
-        .slice(0, 10);
-    }
-    return [...stats.comps].sort((a, b) => b.games - a.games).slice(0, 10);
+  // ---------- best comps ----------
+  function bestComps() {
+    return stats.comps
+      .filter((c) => c.games >= minGames)
+      .sort((a, b) => a.adjustedPlacement - b.adjustedPlacement)
+      .slice(0, TOP_N);
   }
 
   function boardHtml(comp) {
@@ -239,26 +272,22 @@
           ? `<button class="expand" data-toggle="${comp.id}" aria-expanded="${open}" aria-controls="items-${comp.id}">Item builds <span class="chev" aria-hidden="true">▾</span></button>`
           : '<span style="color:var(--muted)">Not enough games for item stats</span>'}
         ${nLines
-          ? `<button class="linkish" data-goto-lines="${comp.id}">${nLines} conditional line${nLines > 1 ? 's' : ''} →</button>`
-          : '<span style="color:var(--muted)">No conditional lines with enough games</span>'}
+          ? `<button class="linkish" data-goto-lines="${comp.id}">${nLines} emblem &amp; artifact line${nLines > 1 ? 's' : ''} →</button>`
+          : '<span style="color:var(--muted)">No emblem or artifact lines yet</span>'}
       </div>
       <div class="itemization" id="items-${comp.id}"${open ? '' : ' hidden'}>${open ? comp.itemization.map(carryPanel).join('') : ''}</div>
     </article>`;
   }
 
   function renderComps() {
-    document.querySelectorAll('[data-rank]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.rank === state.rank)));
     document.getElementById('comps-hint').textContent =
-      state.rank === 'performing'
-        ? `Lowest average placement, adjusted for sample size · comps with at least ${minPerformingGames} games`
-        : `Most-played comps on the current patch`;
-
-    const list = rankedComps();
+      `The ${TOP_N} comps with the lowest average placement on the current patch, adjusted for sample size (at least ${minGames} games each).`;
+    const list = bestComps();
     if (!state.expanded.size && list[0]) state.expanded.add(list[0].id);
 
     let html = '';
-    if (state.pinned && !list.some((c) => c.id === state.pinned)) {
-      html += `<div class="toolbar" style="margin:0"><span class="tag">Selected comp</span><button class="linkish" data-unpin>Back to top 10</button></div>`;
+    if (state.pinned && !list.some((c) => c.id === state.pinned) && compsById.has(state.pinned)) {
+      html += `<div class="toolbar" style="margin:0"><span class="tag">Linked comp · not in the top ${TOP_N}</span><button class="linkish" data-unpin>Hide</button></div>`;
       html += compCard(compsById.get(state.pinned), '—');
     }
     html += list.length ? list.map((c, i) => compCard(c, `#${i + 1}`)).join('') : '<p class="empty">No comps have enough games yet.</p>';
@@ -266,25 +295,6 @@
   }
 
   // ---------- conditional lines ----------
-  function conditionView(l) {
-    switch (l.type) {
-      case 'star3':
-        return { kicker: 'If you hit', title: `3★ ${name('units', l.id)}`, icon: `<div class="cond-icon portrait cost-${costOf(l.id)}">${icon('units', l.id)}</div>` };
-      case 'emblem':
-        return { kicker: 'If you have', title: name('items', l.id), icon: `<div class="cond-icon">${icon('items', l.id)}</div>` };
-      case 'augment':
-        return { kicker: 'If you take augment', title: name('augments', l.id), icon: `<div class="cond-icon" title="${esc(assets.augments?.[l.id]?.desc || '')}">${icon('augments', l.id)}</div>` };
-      default: {
-        const src = assets.traits?.[l.id]?.icon;
-        return {
-          kicker: 'If you reach',
-          title: traitLabel(l.id, l.tier),
-          icon: `<div class="cond-icon trait-icon">${src ? `<img src="${src}" alt="">` : ''}</div>`,
-        };
-      }
-    }
-  }
-
   function track(withAvg, withoutAvg) {
     const pos = (p) => `${((Math.min(8, Math.max(1, p)) - 1) / 7) * 100}%`;
     const lo = Math.min(withAvg, withoutAvg);
@@ -300,27 +310,30 @@
 
   function lineCard(l) {
     const comp = compsById.get(l.compId);
-    const cv = conditionView(l);
     const carries = comp.itemization.map((it) => it.unitId).slice(0, 3);
     const swaps = [];
-    if (l.adds.length) swaps.push(`<span class="grp"><span class="plus">+ Add</span>${l.adds.map((u) => portrait(u)).join('')}</span>`);
-    if (l.drops.length) swaps.push(`<span class="grp"><span class="minus">− Cut</span>${l.drops.map((u) => portrait(u)).join('')}</span>`);
+    if (l.adds.length) swaps.push(`<span class="grp"><span class="plus">+ Add</span>${l.adds.map(portrait).join('')}</span>`);
+    if (l.drops.length) swaps.push(`<span class="grp"><span class="minus">− Cut</span>${l.drops.map(portrait).join('')}</span>`);
     return `<article class="line-card">
-      <div class="cond">${cv.icon}<div><span class="if">${esc(cv.kicker)}</span><h3>${esc(cv.title)}</h3></div></div>
+      <div class="cond">
+        <div class="cond-icon">${icon('items', l.id)}</div>
+        <div><span class="if">${l.type === 'artifact' ? 'If you get artifact' : 'If you have'}</span><h3>${esc(name('items', l.id))}</h3></div>
+      </div>
       <div class="then">
         <span class="arrow" aria-hidden="true">→</span>
         <div><span class="play">Play</span><br><button class="linkish" data-goto-comp="${comp.id}">${esc(compName(comp.id))}</button></div>
-        <div class="mini-board">${carries.map((u) => portrait(u)).join('')}</div>
+        <div class="mini-board">${carries.map(portrait).join('')}</div>
       </div>
+      ${l.holder ? `<div class="holder">Usually on ${portrait(l.holder.id)}<b>${esc(name('units', l.holder.id))}</b> · ${pct(l.holder.share)} of these games</div>` : ''}
       <div class="line-stats">
         <span class="lift" title="Adjusted for sample size">▲ ${fixed(l.lift)} places better</span>
         <div class="stat ${placementClass(l.avgWith)}"><span class="v">${fixed(l.avgWith)}</span><span class="k">Avg place</span></div>
         <div class="stat"><span class="v">${pct(l.top4With)}</span><span class="k">Top 4</span></div>
-        <div class="stat"><span class="v">${l.games}</span><span class="k">Games · ${pct(l.rate)} of comp</span></div>
+        <div class="stat"><span class="v">${l.games}</span><span class="k">Games</span></div>
       </div>
       <div>
         ${track(l.avgWith, l.avgWithout)}
-        <div class="legend"><span><i class="w"></i>With ${fixed(l.avgWith)}</span><span><i class="wo"></i>Without ${fixed(l.avgWithout)}</span></div>
+        <div class="legend"><span><i class="w"></i>With ${fixed(l.avgWith)}</span><span><i class="wo"></i>Without ${fixed(l.avgWithout)}</span><span>Held in ${pct(l.rate)} of this comp's games</span></div>
       </div>
       ${swaps.length ? `<div class="swaps">${swaps.join('')}</div>` : ''}
     </article>`;
@@ -328,7 +341,10 @@
 
   function filteredLines() {
     let lines = stats.lines.filter(
-      (l) => (state.lineType === 'all' || l.type === state.lineType) && (state.lineComp === 'all' || l.compId === state.lineComp)
+      (l) =>
+        (state.lineType === 'all' || l.type === state.lineType) &&
+        (state.lineItem === 'all' || l.id === state.lineItem) &&
+        (!state.lineComp || l.compId === state.lineComp)
     );
     if (state.lineSort === 'placement') lines = [...lines].sort((a, b) => a.avgWith - b.avgWith);
     else if (state.lineSort === 'common') lines = [...lines].sort((a, b) => b.games - a.games);
@@ -336,21 +352,29 @@
   }
 
   function renderLineControls() {
-    const counts = { all: 0 };
-    for (const l of stats.lines) {
-      if (state.lineComp !== 'all' && l.compId !== state.lineComp) continue;
-      counts.all += 1;
-      counts[l.type] = (counts[l.type] || 0) + 1;
-    }
+    const scoped = stats.lines.filter((l) => !state.lineComp || l.compId === state.lineComp);
+    const counts = { all: scoped.length };
+    for (const l of scoped) counts[l.type] = (counts[l.type] || 0) + 1;
     document.getElementById('line-types').innerHTML = Object.entries(TYPE_LABELS)
       .filter(([k]) => k === 'all' || k === state.lineType || counts[k])
       .map(([k, v]) => `<button data-type="${k}" aria-pressed="${state.lineType === k}">${v} <span style="opacity:.6">${counts[k] || 0}</span></button>`)
       .join('');
-    const withLines = stats.comps.filter((c) => linesByComp.has(c.id));
-    document.getElementById('line-comp').innerHTML =
-      `<option value="all">All comps</option>` +
-      withLines.map((c) => `<option value="${c.id}"${state.lineComp === c.id ? ' selected' : ''}>${esc(compName(c.id))}</option>`).join('');
+
+    const items = new Map();
+    for (const l of scoped) if (state.lineType === 'all' || l.type === state.lineType) items.set(l.id, l.type);
+    const group = (type, label) => {
+      const opts = [...items].filter(([, t]) => t === type).map(([id]) => [id, name('items', id)]).sort((a, b) => a[1].localeCompare(b[1]));
+      return opts.length
+        ? `<optgroup label="${label}">${opts.map(([id, n]) => `<option value="${esc(id)}"${state.lineItem === id ? ' selected' : ''}>${esc(n)}</option>`).join('')}</optgroup>`
+        : '';
+    };
+    document.getElementById('line-item').innerHTML =
+      `<option value="all">Any emblem or artifact</option>${group('emblem', 'Emblems')}${group('artifact', 'Artifacts')}`;
+
     document.querySelectorAll('[data-sort]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.sort === state.lineSort)));
+    document.getElementById('line-comp-chip').innerHTML = state.lineComp
+      ? `<span class="chip-filter">${esc(compName(state.lineComp))}<button data-clear-comp aria-label="Show lines for all comps">×</button></span>`
+      : '';
   }
 
   function renderLines() {
@@ -362,39 +386,18 @@
     document.getElementById('line-more').hidden = lines.length <= state.lineLimit;
   }
 
-  // ---------- views & events ----------
-  function setView(view, { scroll = true } = {}) {
-    state.view = view;
-    document.querySelectorAll('.tab').forEach((t) => t.setAttribute('aria-selected', String(t.dataset.view === view)));
-    document.getElementById('view-comps').hidden = view !== 'comps';
-    document.getElementById('view-lines').hidden = view !== 'lines';
-    if (location.hash !== `#${view}`) {
-      try {
-        history.replaceState(null, '', `#${view}`);
-      } catch {
-        // sandboxed embeds may forbid URL changes
-      }
-    }
-    if (view === 'comps') renderComps();
-    else renderLines();
-    if (scroll) window.scrollTo({ top: 0 });
-  }
-
-  document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => setView(t.dataset.view)));
-  window.addEventListener('hashchange', () => {
-    const v = location.hash.slice(1);
-    if ((v === 'comps' || v === 'lines') && v !== state.view) setView(v);
-  });
-
+  // ---------- events ----------
   document.addEventListener('click', (e) => {
+    const navLink = e.target.closest('.nav a, a.brand');
+    if (navLink && bundle) {
+      e.preventDefault();
+      showPage(navLink.dataset.page || 'comps');
+      return;
+    }
     const el = e.target.closest('button');
     if (!el) return;
     const d = el.dataset;
-    if (d.rank) {
-      state.rank = d.rank;
-      state.pinned = null;
-      renderComps();
-    } else if (d.toggle) {
+    if (d.toggle) {
       const comp = compsById.get(d.toggle);
       const panel = document.getElementById(`items-${d.toggle}`);
       const open = !state.expanded.has(d.toggle);
@@ -404,36 +407,45 @@
       if (open && !panel.innerHTML) panel.innerHTML = comp.itemization.map(carryPanel).join('');
       panel.hidden = !open;
     } else if (d.gotoLines) {
-      state.lineComp = d.gotoLines;
-      state.lineType = 'all';
-      state.lineLimit = LINES_PAGE;
-      setView('lines');
+      goToLines(d.gotoLines);
     } else if (d.gotoComp) {
-      state.pinned = d.gotoComp;
-      state.expanded.add(d.gotoComp);
-      setView('comps', { scroll: false });
-      document.getElementById(`comp-${d.gotoComp}`)?.scrollIntoView({ block: 'start' });
+      goToComp(d.gotoComp);
     } else if (d.unpin !== undefined) {
       state.pinned = null;
       renderComps();
     } else if (d.type) {
-      state.lineType = d.type;
-      state.lineLimit = LINES_PAGE;
+      Object.assign(state, { lineType: d.type, lineItem: 'all', lineLimit: LINES_PAGE });
       renderLines();
     } else if (d.sort) {
       state.lineSort = d.sort;
+      renderLines();
+    } else if (d.clearComp !== undefined) {
+      state.lineComp = null;
+      state.lineLimit = LINES_PAGE;
       renderLines();
     } else if (el.id === 'line-more') {
       state.lineLimit += LINES_PAGE;
       renderLines();
     }
   });
-  document.getElementById('line-comp').addEventListener('change', (e) => {
-    state.lineComp = e.target.value;
+  document.getElementById('line-item')?.addEventListener('change', (e) => {
+    state.lineItem = e.target.value;
     state.lineLimit = LINES_PAGE;
     renderLines();
   });
 
+  // Deep links: index.html#c13 pins a comp, lines.html#comp=c13 filters lines.
+  const hash = decodeURIComponent(location.hash.slice(1));
+  if (/^c\d+$/.test(hash) && compsById.has(hash)) {
+    state.pinned = hash;
+    state.expanded.add(hash);
+  }
+  const compParam = /^comp=(c\d+)$/.exec(hash);
+  if (compParam && compsById.has(compParam[1])) state.lineComp = compParam[1];
+
   renderMeta();
-  setView(location.hash === '#lines' ? 'lines' : 'comps', { scroll: false });
+  if (bundle) showPage(state.page);
+  else if (state.page === 'comps') renderComps();
+  else renderLines();
+  if (state.pinned) document.getElementById(`comp-${state.pinned}`)?.scrollIntoView({ block: 'start' });
 })();

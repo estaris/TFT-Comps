@@ -1,16 +1,16 @@
 # Rolldown
 
-A static site showing the top TFT comps, conditional lines and item builds on
-the current patch, built from Riot API ranked match data.
+A static site showing the best TFT comps and emblem/artifact lines on the
+current patch, built from Riot API ranked match data. Two pages:
 
-- **Top Comps**: the 10 most-played and the 10 best-performing comps. Each
-  card has tier, average placement, top-4/win rate, play rate, a board
-  preview, and per-carry item builds: best build, most common build, and each
-  item's build rate and placement impact.
-- **Conditional Lines**: comp variants worth going for only when something
-  hits: a 3★ unit, an emblem, an augment, or a high trait breakpoint. Each
-  line compares the comp's placement with vs. without the condition and shows
-  which units the line adds or cuts.
+- **Best Comps** (`index.html`): the 10 comps with the best adjusted average
+  placement. Each card has tier, average placement, top-4/win rate, play
+  rate, a board preview, and per-carry item builds: best build, most common
+  build, and each item's build rate and placement impact.
+- **Conditional Lines** (`lines.html`): which comp to play when you get a
+  specific emblem or artifact. Each line compares the comp's placement with
+  vs. without the item, shows which unit usually holds it, and which units
+  the line adds or cuts. Filter by type or pick the item you were handed.
 
 ## Quick start
 
@@ -54,10 +54,12 @@ down the ladder instead of only taking Challenger/Grandmaster.
   components. *Best build* is the full 3-item set with the best adjusted
   placement among sets seen in ≥ 5% of the unit's games. Δ is the average
   placement when an item is built minus when it isn't (negative is better).
-- **Conditional lines** compare a comp's boards that hit a condition against
-  those that didn't. A line needs ≥ 8 games, must not be on > 85% of the
-  comp's boards (otherwise it's just the default), must improve adjusted
-  placement by ≥ 0.3, and must land at ≤ 4.3.
+- **Conditional lines** compare a comp's boards holding an emblem or artifact
+  against its boards without it, counting only boards that reached the
+  comp's usual top-4 level (capped at 8). Without that, early busts, which
+  never finish a board, make every item look strong. A line needs ≥ 6 games,
+  must not be on > 85% of the comp's boards (otherwise it's just the
+  default), must improve adjusted placement by ≥ 0.3, and must land at ≤ 4.3.
 
 Rolldown isn't endorsed by Riot Games and doesn't reflect the views or
 opinions of Riot Games or anyone officially involved in producing or

@@ -1,12 +1,11 @@
 import { round } from '../utils.js';
-import { isEmblem } from './extract.js';
+import { isArtifact, isEmblem } from './extract.js';
 
-// A "conditional line" is a comp variant you only go for when something
-// specific happens: you 3★ a unit, hold an emblem, take an augment, or reach
-// a high trait breakpoint. For every comp × condition pair this compares how
-// the comp places with vs. without the condition.
+// A "conditional line" is a comp you go for when you're handed a specific
+// emblem or artifact. For every comp × item pair this compares how the comp
+// places with vs. without the item, and which unit usually holds it.
 
-const MIN_LINE_GAMES = 8;
+const MIN_LINE_GAMES = 6;
 const MIN_WITHOUT_GAMES = 5;
 const MAX_CONDITION_RATE = 0.85; // above this it's just how the comp is played
 const SHRINK_K = 8;
@@ -17,12 +16,21 @@ const UNIT_SHIFT = 0.25;
 function conditionsFor(board) {
   const out = new Set();
   for (const u of board.units) {
-    if (u.star === 3) out.add(`star3|${u.id}`);
-    for (const it of u.items) if (isEmblem(it)) out.add(`emblem|${it}`);
+    for (const it of u.items) {
+      if (isEmblem(it)) out.add(`emblem|${it}`);
+      else if (isArtifact(it)) out.add(`artifact|${it}`);
+    }
   }
-  for (const a of board.augments) out.add(`augment|${a}`);
-  for (const t of board.traits) if (t.tier >= 2) out.add(`trait|${t.id}|${t.tier}`);
   return out;
+}
+
+function topHolder(boards, itemId) {
+  const counts = new Map();
+  for (const b of boards) {
+    for (const u of b.units) if (u.items.includes(itemId)) counts.set(u.id, (counts.get(u.id) || 0) + 1);
+  }
+  const [id, count] = [...counts.entries()].sort((a, b) => b[1] - a[1])[0] || [];
+  return id ? { id, share: round(count / boards.length, 3) } : null;
 }
 
 function unitRates(boards) {
@@ -80,12 +88,12 @@ export function findConditionalLines(comps) {
         shift: (withRates.get(id) || 0) - (restRates.get(id) || 0),
       }));
 
-      const [type, id, tier] = key.split('|');
+      const [type, id] = key.split('|');
       lines.push({
         compId: comp.id,
         type,
         id,
-        ...(tier ? { tier: Number(tier) } : {}),
+        holder: topHolder(hit, id),
         games: k,
         rate: round(k / n, 3),
         avgWith: round(sum / k, 2),

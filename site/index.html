@@ -3,29 +3,26 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Rolldown</title>
-<meta name="description" content="Top TFT comps, conditional lines and item builds on the current patch, from Riot API match data.">
+<title>Rolldown · Best Comps</title>
+<meta name="description" content="The best-performing TFT comps on the current patch, with item builds, from Riot API match data.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="styles.css">
 </head>
-<body>
+<body data-page="comps">
 <header class="masthead">
   <div class="wrap">
-    <div class="brand">
+    <a class="brand" href="index.html">
       <svg class="brand-mark" viewBox="0 0 30 34" aria-hidden="true">
         <path d="M15 1 29 9v16l-14 8L1 25V9z" fill="none" stroke="var(--gold)" stroke-width="2"/>
         <path d="M9 21.5h3.2v-7H9zM13.4 21.5h3.2v-10h-3.2zM17.8 21.5H21V17h-3.2z" fill="var(--gold)"/>
       </svg>
-      <div>
-        <h1>Rolldown</h1>
-        <p>TFT comps, lines &amp; builds from ranked match data</p>
-      </div>
-    </div>
-    <nav class="tabs" role="tablist" aria-label="Views">
-      <button class="tab" role="tab" id="tab-comps" aria-controls="view-comps" data-view="comps">Top Comps</button>
-      <button class="tab" role="tab" id="tab-lines" aria-controls="view-lines" data-view="lines">Conditional Lines</button>
+      <span><b>Rolldown</b><small>TFT comps &amp; lines from ranked match data</small></span>
+    </a>
+    <nav class="nav" aria-label="Pages">
+      <a href="index.html" data-page="comps" aria-current="page">Best Comps</a>
+      <a href="lines.html" data-page="lines">Conditional Lines</a>
     </nav>
   </div>
 </header>
@@ -33,39 +30,19 @@
 <main class="wrap">
   <div class="meta-strip" id="meta"></div>
 
-  <section id="view-comps" role="tabpanel" aria-labelledby="tab-comps">
-    <div class="toolbar">
-      <div class="seg" role="group" aria-label="Rank comps by">
-        <button data-rank="played">Most played</button>
-        <button data-rank="performing">Best performing</button>
-      </div>
-      <p class="hint" id="comps-hint"></p>
+  <section data-section="comps">
+    <div class="page-head">
+      <h1>Best comps</h1>
+      <p id="comps-hint"></p>
     </div>
     <div class="comp-list" id="comp-list"></div>
   </section>
 
-  <section id="view-lines" role="tabpanel" aria-labelledby="tab-lines" hidden>
-    <div class="toolbar">
-      <div class="seg" role="group" aria-label="Condition type" id="line-types"></div>
-      <select class="pick" id="line-comp" aria-label="Filter by comp"></select>
-      <div class="seg" role="group" aria-label="Sort lines">
-        <button data-sort="lift">Biggest lift</button>
-        <button data-sort="placement">Best placement</button>
-        <button data-sort="common">Most common</button>
-      </div>
-    </div>
-    <p class="hint" style="color:var(--muted);font-size:.85rem;margin:-6px 0 14px">
-      A line is a comp variant worth going for only when a condition hits. Each card compares the comp's average placement with vs. without it.
-    </p>
-    <div class="line-grid" id="line-grid"></div>
-    <div class="more-row"><button class="expand" id="line-more" hidden>Show more lines</button></div>
-  </section>
-
-  <footer class="notes" id="notes">
+  <footer class="notes" data-notes="comps">
     <h2>How this is built</h2>
-    <p>Matches come from the Riot Games TFT API: the highest-ranked active players on the ladder and their recent ranked games, keeping every board in each lobby and only games on the current patch.</p>
-    <p><b>Comps</b> are found by grouping boards with similar units, so variants of one comp (different carry, a flex slot) count together. <b>Best performing</b> ranks by average placement adjusted for sample size, so a comp with a few lucky games can't outrank one with hundreds. Tiers follow that adjusted placement: S ≤ 4.00, A ≤ 4.25, B ≤ 4.50, C ≤ 4.75.</p>
-    <p><b>Item builds</b>: <i>Best build</i> is the full 3-item set with the best adjusted placement among builds seen in at least 5% of that unit's games; <i>Most common</i> is the most-built set. The Δ column is the average placement when an item is built minus when it isn't (negative is better).</p>
+    <p>Matches come from the Riot Games TFT API: the highest-ranked active players on the ladder and their recent ranked games, keeping every board in each lobby and only games on the current set.</p>
+    <p><b>Comps</b> are found by grouping boards with similar units, so variants of one comp count together. They're ranked by average placement adjusted for sample size, so a comp with a few lucky games can't outrank one with hundreds. Tiers follow that adjusted placement: S ≤ 4.00, A ≤ 4.25, B ≤ 4.50, C ≤ 4.75.</p>
+    <p><b>Item builds</b>: <i>Best build</i> is the full 3-item set with the best adjusted placement among builds seen in at least 5% of that unit's games; <i>Most common</i> is the most-built set. Δ is the average placement when an item is built minus when it isn't (negative is better).</p>
     <p>Rolldown isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties.</p>
   </footer>
 </main>
