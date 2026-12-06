@@ -133,7 +133,11 @@
     const tiers = s.tierCounts ? Object.keys(s.tierCounts).map((t) => t[0] + t.slice(1).toLowerCase()) : [];
     const tierText = tiers.length > 1 ? `${tiers[0]}–${tiers[tiers.length - 1]}` : tiers[0] || '';
     const parts = [
-      stats.patch ? `Patch <b>${esc(stats.patch)}</b>` : null,
+      // Match data doesn't always carry a readable version; Data Dragon's
+      // current release shares the live patch number.
+      stats.patch || assets.ddragonVersion
+        ? `Patch <b>${esc(stats.patch || assets.ddragonVersion.split('.').slice(0, 2).join('.'))}</b>`
+        : null,
       `Set <b>${esc(stats.setNumber)}</b>`,
       `<b>${esc(stats.platform)}</b>`,
       `<b>${s.matches.toLocaleString()}</b> games · ${s.boards.toLocaleString()} boards`,
@@ -339,6 +343,7 @@
       counts[l.type] = (counts[l.type] || 0) + 1;
     }
     document.getElementById('line-types').innerHTML = Object.entries(TYPE_LABELS)
+      .filter(([k]) => k === 'all' || k === state.lineType || counts[k])
       .map(([k, v]) => `<button data-type="${k}" aria-pressed="${state.lineType === k}">${v} <span style="opacity:.6">${counts[k] || 0}</span></button>`)
       .join('');
     const withLines = stats.comps.filter((c) => linesByComp.has(c.id));
