@@ -1,211 +1,64 @@
-# TFT Comp Stats
+# Rolldown
 
-Pulls apex-tier (Challenger + Grandmaster by default) TFT match data from the
-Riot Games API and aggregates it into per-comp stats (average placement,
-top-4 rate, play count, and a typical board of units/items), filtered to the
-current patch.
+A static site showing the top TFT comps, conditional lines and item builds on
+the current patch, built from Riot API ranked match data.
+
+- **Top Comps**: the 10 most-played and the 10 best-performing comps. Each
+  card has tier, average placement, top-4/win rate, play rate, a board
+  preview, and per-carry item builds: best build, most common build, and each
+  item's build rate and placement impact.
+- **Conditional Lines**: comp variants worth going for only when something
+  hits: a 3★ unit, an emblem, an augment, or a high trait breakpoint. Each
+  line compares the comp's placement with vs. without the condition and shows
+  which units the line adds or cuts.
+
+## Quick start
+
+```bash
+npm install
+cp .env.example .env      # set RIOT_API_KEY
+npm run refresh           # fetch matches -> build stats -> fetch icons
+npm run serve             # http://localhost:8080
+```
+
+`site/` is plain HTML/CSS/JS with no build step, so it can be hosted anywhere
+static (GitHub Pages, Netlify, S3). It reads `site/data/stats.json` and
+`site/data/assets.json`.
 
 ## Pipeline
 
-1. **tft-league-v1** — fetch the apex ladder(s) for a platform (e.g. `NA1`).
-   Challenger alone can be a thin sample on some platforms/queues, so this
-   pools it with Grandmaster (configurable via `LEAGUE_TIERS`) for a larger,
-   still high-elo pool.
-2. **PUUIDs** — ladder entries usually already carry `puuid`; falls back to a
-   `tft-summoner-v1` lookup by `summonerId` when they don't.
-3. **tft-match-v1** — fetch each sampled player's recent ranked match IDs
-   (deduped across players, since apex-tier players share lobbies), then full
-   match details for each unique match.
-4. **Extraction** — pull each participant's units, traits, augments, and
-   placement out of the match details. By default this keeps all 8
-   participants per match (not just the sampled players), since match
-   details already include everyone and they're overwhelmingly other
-   high-elo players too — this meaningfully grows the sample size.
-5. **Patch filter** — determines the current patch as the modal
-   `game_version` across everything pulled, and drops anything else (guards
-   against a run spanning a patch boundary).
-6. **Comp classification + aggregation** — classifies each participant into
-   a comp name derived from their own board (see below), computes
-   `avgPlacement`, `top4Rate`, and `playCount` per comp, and summarizes each
-   comp's typical board (most-played units and, per unit, most-played items),
-   writing the result to `comps.json`.
+| Script | What it does | API calls |
+| --- | --- | --- |
+| `npm run fetch-matches` | Walks the ladder from Challenger down to `MIN_TIER` for the top `MAX_PLAYERS` active players, then caches their recent ranked matches in `.cache/`. | Riot API (rate-limited) |
+| `npm run build-stats` | Reads every cached match, keeps the current set and patch, groups boards into comps, computes item and conditional-line stats, writes `site/data/stats.json`. | none |
+| `npm run fetch-assets` | Fetches official names and icons from Data Dragon for everything in `stats.json`, writes `site/data/assets.json`. | Data Dragon (no key) |
 
-## Setup
+Match details are cached forever, so each refresh only fetches new games and
+the sample grows across refreshes; `build-stats` drops anything not on the
+current patch. With a development key, a 100 × 15 pull takes about 20 minutes.
 
-```bash
-npm install   # no dependencies today, but keeps this future-proof
-cp .env.example .env
-# edit .env: set RIOT_API_KEY, and any other overrides
-```
+Early in a set the apex tiers can be nearly empty, which is why sampling walks
+down the ladder instead of only taking Challenger/Grandmaster.
 
-Node 18.17+ works via native `fetch`; Node 20+ can load `.env` natively:
+## How the numbers work
 
-```bash
-node --env-file=.env index.js
-```
+- **Comps** are found by clustering boards on their units (cosine similarity,
+  k-means-style with trait-signature seeds), so variants of one comp count
+  together rather than splitting by whichever unit held the most items.
+  Clusters smaller than ~0.35% of boards are dropped as noise. A comp's name
+  is its top trait plus its main item holder.
+- **Adjusted placement** pulls small samples toward 4.5 (20 games of weight),
+  so a comp with a few lucky games can't top the "best performing" list.
+  Tiers: S ≤ 4.00, A ≤ 4.25, B ≤ 4.50, C ≤ 4.75, else D.
+- **Item builds** are computed per unit within a comp, ignoring leftover
+  components. *Best build* is the full 3-item set with the best adjusted
+  placement among sets seen in ≥ 5% of the unit's games. Δ is the average
+  placement when an item is built minus when it isn't (negative is better).
+- **Conditional lines** compare a comp's boards that hit a condition against
+  those that didn't. A line needs ≥ 8 games, must not be on > 85% of the
+  comp's boards (otherwise it's just the default), must improve adjusted
+  placement by ≥ 0.3, and must land at ≤ 4.3.
 
-On Node 18, either export the vars in your shell or use a loader like
-`node -r dotenv/config index.js` (add `dotenv` as a dependency if you go
-that route).
-
-### Sanity-check your config cheaply
-
-```bash
-DRY_RUN=true node --env-file=.env index.js
-```
-
-This runs steps 1-2 only (apex ladder(s) + PUUID resolution) and stops
-before any match calls, so you can confirm your API key/platform/queue are
-right without burning your match-detail rate limit budget.
-
-## Defining comps
-
-There's no Riot API for "named comps" — sites like tactics.tools maintain
-these by hand each patch, and hand-maintaining a list here would mean
-updating it every set/patch too. Instead, each participant's comp name is
-derived automatically from their own board, with no config file to
-maintain:
-
-- Their top `TOP_TRAIT_COUNT` (default `2`) active traits, highest tier
-  first (tiebroken by unit count) — traits that only ever apply to one
-  specific champion (Riot's `...UniqueTrait` convention) are excluded since
-  they don't represent a shared synergy.
-- Their "carry" unit — highest star level, tiebroken by item count then
-  cost. There's no damage data in this API to identify the true carry, so
-  this is a proxy.
-
-These combine into a name like `"Sniper + Edgelord (Jinx)"`. Internal IDs
-(e.g. `DA_18_Riftbeast`) are cleaned up into readable words on a
-best-effort basis (see `prettifyId` in `src/steps/classifyComps.js`) — it's
-a heuristic, not exhaustive, so tweak it if a new set's IDs don't clean up
-well.
-
-This trades curated names for zero maintenance: it produces more
-finer-grained buckets than a hand-picked archetype list would (two boards
-with the same traits but a different carry stay separate), but adapts
-automatically to every patch and set with no manual updates.
-
-## Configuration
-
-All via environment variables — see `.env.example` for the full list and
-defaults, including:
-
-- `TFT_PLATFORM`, `TFT_QUEUE` — which ladder/queue to sample.
-- `LEAGUE_TIERS` — which apex tiers to pool players from (`CHALLENGER`,
-  `GRANDMASTER`, `MASTER`), comma-separated. Defaults to Challenger +
-  Grandmaster; add Master too if you need an even larger sample.
-- `MAX_PLAYERS`, `MATCHES_PER_PLAYER` — sample size caps, since pulling every
-  apex-tier player's full match history is thousands of API calls.
-- `RATE_LIMIT_PER_SECOND`, `RATE_LIMIT_PER_2MIN` — tuned just under a
-  development key's limits (20/1s, 100/2min) by default; raise if you have a
-  production/personal key with higher limits.
-- `USE_CACHE`, `CACHE_DIR` — match details and summoner lookups are cached
-  to disk (immutable data) so reruns don't re-spend rate limit budget.
-- `INCLUDE_ALL_PARTICIPANTS` — set `false` to only analyze the sampled
-  apex-tier players themselves rather than all 8 per match.
-- `TOP_TRAIT_COUNT` — how many top active traits to fold into each
-  auto-generated comp name (see "Defining comps" above).
-- `TOP_UNITS_PER_COMP`, `TOP_ITEMS_PER_UNIT` — how many units (and items per
-  unit) to keep in each comp's board summary (see "Output" below).
-
-## Output (`comps.json`)
-
-```json
-{
-  "generatedAt": "...",
-  "platform": "NA1",
-  "queue": "RANKED_TFT",
-  "currentPatch": "14.18.xxx",
-  "playersSampled": 50,
-  "matchesFetched": 340,
-  "participantsAnalyzed": 2513,
-  "comps": {
-    "Sniper + Edgelord (Jinx)": {
-      "playCount": 214,
-      "avgPlacement": 4.12,
-      "top4Rate": 0.57,
-      "traits": [
-        { "id": "Sniper", "playRate": 1.0, "style": 3 },
-        { "id": "Edgelord", "playRate": 0.94, "style": 3 }
-      ],
-      "units": [
-        {
-          "id": "Jinx",
-          "rarity": 3,
-          "playRate": 0.98,
-          "avgStar": 2.1,
-          "items": [
-            { "id": "Giant Slayer", "playRate": 0.71 },
-            { "id": "Infinity Edge", "playRate": 0.54 }
-          ]
-        }
-      ]
-    },
-    "Other": { "playCount": 8, "avgPlacement": 4.51, "top4Rate": 0.49, "traits": [], "units": [] }
-  }
-}
-```
-
-`traits` lists each comp's active synergy traits by how often they show up
-across that comp's boards (`playRate`), with `style` being Riot's tier level
-(`1`=bronze, `2`=silver, `3`=gold, `4`=prismatic). `units` lists the comp's
-most-played units (`rarity` is 0-indexed cost, i.e. `0` = 1-cost) with their
-average star level and most-played items — both lists are capped and
-noise-filtered by `TOP_UNITS_PER_COMP`/`TOP_ITEMS_PER_UNIT` and a minimum
-play-rate threshold, so one-off flex picks don't clutter the board summary.
-
-## Icons (`icons.json`)
-
-```bash
-npm run fetch-icons
-```
-
-Fetches real champion/item/trait icons from Riot's [Data
-Dragon](https://developer.riotgames.com/docs/lol#data-dragon) for every
-unit/item/trait seen in the match cache (`CACHE_DIR`), and writes them to
-`ICONS_OUTPUT_FILE` (default `icons.json`) as base64 data URIs keyed by the
-same prettified names `comps.json` uses — a consuming front end can look up
-`icons.units['Jinx']` etc. and fall back to a generic badge when a key is
-missing.
-
-This is separate from `index.js`/`comps.json`:
-
-- It needs network access to `ddragon.leagueoflegends.com`, not just the two
-  Riot API hosts, and Data Dragon has none of the Riot API's rate limits, so
-  there's no need to route it through `RIOT_API_KEY` or the rate limiter.
-- Icons only need re-fetching when the set/patch changes, not on every
-  `comps.json` run — run it once after your first real pull, then only
-  again after Riot ships new assets.
-- Not every ID resolves: neutral/jungle-monster units (krugs, Scuttle Crab,
-  etc.) aren't real champions and have no Data Dragon entry, so they're
-  just absent from `icons.json` — expected, not a bug.
-- Champion icons specifically require cropping Data Dragon's shared sprite
-  sheets (`img/sprite/<file>.png`) at each champion's `x/y/w/h` — its
-  per-champion `image.full` for this API version points at splash art, not
-  an icon. See `src/steps/fetchIcons.js` if a future Data Dragon version
-  changes this again.
-
-## Notes / caveats
-
-- **Rate limits**: a development key (100 req/2min) means a run of 50
-  players × 10 matches can realistically take several minutes — this is
-  expected, not a hang. Watch the console progress logs.
-- **Sample size**: Challenger alone can be a very small ladder on some
-  platforms (sometimes just a handful of players depending on the season),
-  which is why `LEAGUE_TIERS` defaults to Challenger + Grandmaster. If a run
-  still only samples a handful of players, check the ladder size for your
-  platform/queue before assuming something's broken.
-- **Region routing**: `src/regions.js` maps platform → regional routing
-  (`americas` / `europe` / `asia` / `sea`) for match-v1 calls. Riot has
-  reshuffled this mapping before (e.g. OCE); update it there if you see
-  404/400s pulling matches for your platform.
-- **Queue filtering**: match extraction only keeps games on Ranked TFT
-  (`queue_id === 1100`) even if a player's recent match history includes
-  Hyper Roll, Double Up, or normals.
-- **Network access for icons**: in a sandboxed/restricted environment,
-  `npm run fetch-icons` additionally needs `ddragon.leagueoflegends.com`
-  allowed outbound (`index.js` only ever talks to the two Riot API hosts).
-  If your environment's outbound HTTP(S) goes through a proxy that Node's
-  native `fetch` doesn't pick up automatically from `HTTPS_PROXY`,
-  `fetch-icons.js` already points it at `undici`'s `ProxyAgent` when that
-  env var is set.
+Rolldown isn't endorsed by Riot Games and doesn't reflect the views or
+opinions of Riot Games or anyone officially involved in producing or
+managing Riot Games properties.

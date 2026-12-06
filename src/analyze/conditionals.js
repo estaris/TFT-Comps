@@ -1,0 +1,90 @@
+import { round } from '../utils.js';
+import { isEmblem } from './extract.js';
+
+// A "conditional line" is a comp variant you only go for when something
+// specific happens: you 3★ a unit, hold an emblem, take an augment, or reach
+// a high trait breakpoint. For every comp × condition pair this compares how
+// the comp places with vs. without the condition.
+
+const MIN_LINE_GAMES = 8;
+const MIN_WITHOUT_GAMES = 5;
+const MAX_CONDITION_RATE = 0.85; // above this it's just how the comp is played
+const SHRINK_K = 8;
+const MIN_LIFT = 0.3;
+const MAX_ADJUSTED_PLACEMENT = 4.3;
+const UNIT_SHIFT = 0.25;
+
+function conditionsFor(board) {
+  const out = new Set();
+  for (const u of board.units) {
+    if (u.star === 3) out.add(`star3|${u.id}`);
+    for (const it of u.items) if (isEmblem(it)) out.add(`emblem|${it}`);
+  }
+  for (const a of board.augments) out.add(`augment|${a}`);
+  for (const t of board.traits) if (t.tier >= 2) out.add(`trait|${t.id}|${t.tier}`);
+  return out;
+}
+
+function unitRates(boards) {
+  const counts = new Map();
+  for (const b of boards) for (const u of b.units) counts.set(u.id, (counts.get(u.id) || 0) + 1);
+  return new Map([...counts].map(([id, c]) => [id, c / boards.length]));
+}
+
+export function findConditionalLines(comps) {
+  const lines = [];
+
+  for (const comp of comps) {
+    const { boards } = comp;
+    const n = boards.length;
+    const total = boards.reduce((s, b) => s + b.placement, 0);
+    const baseline = total / n;
+
+    const byCondition = new Map();
+    for (const b of boards) {
+      for (const key of conditionsFor(b)) {
+        if (!byCondition.has(key)) byCondition.set(key, []);
+        byCondition.get(key).push(b);
+      }
+    }
+
+    for (const [key, hit] of byCondition) {
+      const k = hit.length;
+      if (k < MIN_LINE_GAMES || n - k < MIN_WITHOUT_GAMES || k / n > MAX_CONDITION_RATE) continue;
+
+      const sum = hit.reduce((s, b) => s + b.placement, 0);
+      const without = (total - sum) / (n - k);
+      const adjusted = (sum + baseline * SHRINK_K) / (k + SHRINK_K);
+      const lift = without - adjusted;
+      if (lift < MIN_LIFT || adjusted > MAX_ADJUSTED_PLACEMENT) continue;
+
+      const hitSet = new Set(hit);
+      const rest = boards.filter((b) => !hitSet.has(b));
+      const withRates = unitRates(hit);
+      const restRates = unitRates(rest);
+      const shifts = [...new Set([...withRates.keys(), ...restRates.keys()])].map((id) => ({
+        id,
+        shift: (withRates.get(id) || 0) - (restRates.get(id) || 0),
+      }));
+
+      const [type, id, tier] = key.split('|');
+      lines.push({
+        compId: comp.id,
+        type,
+        id,
+        ...(tier ? { tier: Number(tier) } : {}),
+        games: k,
+        rate: round(k / n, 3),
+        avgWith: round(sum / k, 2),
+        avgWithout: round(without, 2),
+        compAvg: round(baseline, 2),
+        top4With: round(hit.filter((b) => b.placement <= 4).length / k, 3),
+        lift: round(lift, 2),
+        adds: shifts.filter((s) => s.shift >= UNIT_SHIFT && s.id !== id).sort((a, b) => b.shift - a.shift).slice(0, 3).map((s) => s.id),
+        drops: shifts.filter((s) => s.shift <= -UNIT_SHIFT).sort((a, b) => a.shift - b.shift).slice(0, 3).map((s) => s.id),
+      });
+    }
+  }
+
+  return lines.sort((a, b) => b.lift - a.lift);
+}
