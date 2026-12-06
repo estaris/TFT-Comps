@@ -6,6 +6,7 @@ import { backoffDelay, fetchWithTimeout, sleep } from './utils.js';
 // exponential backoff, and throws a descriptive error on anything else.
 export function createRiotClient(config) {
   const limiter = new RateLimiter(config.rateLimit);
+  const headers = config.apiKey ? { 'X-Riot-Token': config.apiKey } : {};
 
   async function riotFetch(url) {
     let attempt = 0;
@@ -17,7 +18,7 @@ export function createRiotClient(config) {
       try {
         res = await fetchWithTimeout(
           url,
-          { headers: { 'X-Riot-Token': config.apiKey } },
+          { headers },
           config.requestTimeoutMs
         );
       } catch (err) {

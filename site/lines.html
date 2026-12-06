@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Rolldown · Conditional Lines</title>
+<meta name="description" content="Which TFT comp to play when you get a specific emblem or artifact, from Riot API match data.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body data-page="lines">
+<header class="masthead">
+  <div class="wrap">
+    <a class="brand" href="index.html">
+      <svg class="brand-mark" viewBox="0 0 30 34" aria-hidden="true">
+        <path d="M15 1 29 9v16l-14 8L1 25V9z" fill="none" stroke="var(--gold)" stroke-width="2"/>
+        <path d="M9 21.5h3.2v-7H9zM13.4 21.5h3.2v-10h-3.2zM17.8 21.5H21V17h-3.2z" fill="var(--gold)"/>
+      </svg>
+      <span><b>Rolldown</b><small>TFT comps &amp; lines from ranked match data</small></span>
+    </a>
+    <nav class="nav" aria-label="Pages">
+      <a href="index.html" data-page="comps">Best Comps</a>
+      <a href="lines.html" data-page="lines" aria-current="page">Conditional Lines</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="meta-strip" id="meta"></div>
+
+  <section data-section="lines">
+    <div class="page-head">
+      <h1>Conditional lines</h1>
+      <p>Got an emblem or artifact? These are the comps that place best with it, compared with how the same comp does without it.</p>
+    </div>
+    <div class="toolbar">
+      <div class="seg" role="group" aria-label="Item type" id="line-types"></div>
+      <select class="pick" id="line-item" aria-label="Filter by emblem or artifact"></select>
+      <div class="seg" role="group" aria-label="Sort lines">
+        <button data-sort="lift">Biggest lift</button>
+        <button data-sort="placement">Best placement</button>
+        <button data-sort="common">Most common</button>
+      </div>
+      <span id="line-comp-chip"></span>
+    </div>
+    <div class="line-grid" id="line-grid"></div>
+    <div class="more-row"><button class="expand" id="line-more" hidden>Show more lines</button></div>
+  </section>
+
+  <footer class="notes" data-notes="lines">
+    <h2>How lines are measured</h2>
+    <p>For each comp, boards holding the emblem or artifact are compared with the comp's boards without it. Only boards that reached the comp's usual late-game level count, so players who busted early don't make every item look strong.</p>
+    <p>A line needs at least 6 games, can't be on more than 85% of the comp's boards (then it's just how the comp is played), and must improve placement by 0.3 or more after adjusting for sample size. <i>Usually on</i> is the unit that most often held the item in those games.</p>
+    <p>Rolldown isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties.</p>
+  </footer>
+</main>
+
+<script src="app.js"></script>
+</body>
+</html>

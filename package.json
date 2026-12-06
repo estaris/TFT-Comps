@@ -1,17 +1,19 @@
 {
-  "name": "tft-comp-stats",
-  "version": "1.0.0",
-  "description": "Pulls Challenger TFT match data from the Riot Games API and aggregates it into comp (team composition) win/placement stats.",
+  "name": "tft-comps",
+  "version": "2.0.0",
+  "description": "Static site of top TFT comps, conditional lines and itemization, built from Riot API match data.",
   "type": "module",
   "private": true,
   "license": "MIT",
   "engines": {
-    "node": ">=18"
+    "node": ">=22.9"
   },
   "scripts": {
-    "start": "node index.js",
-    "dry-run": "DRY_RUN=true node index.js",
-    "fetch-icons": "node fetch-icons.js"
+    "fetch-matches": "node --env-file-if-exists=.env scripts/fetch-matches.js",
+    "build-stats": "node --env-file-if-exists=.env scripts/build-stats.js",
+    "fetch-assets": "node --env-file-if-exists=.env scripts/fetch-assets.js",
+    "refresh": "npm run fetch-matches && npm run build-stats && npm run fetch-assets",
+    "serve": "node scripts/serve.js"
   },
   "dependencies": {
     "sharp": "^0.35.4",

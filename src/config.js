@@ -10,37 +10,23 @@ function int(value, fallback) {
 }
 
 export function loadConfig(env = process.env) {
-  const apiKey = env.RIOT_API_KEY;
-  if (!apiKey) {
-    throw new Error(
-      'RIOT_API_KEY is not set. Copy .env.example to .env, fill in your key, and load it ' +
-        '(e.g. `node --env-file=.env index.js`) or export it in your shell.'
-    );
-  }
-
   return {
-    apiKey,
+    // Optional: when unset, no key header is sent, for setups where an
+    // outbound proxy injects the key.
+    apiKey: env.RIOT_API_KEY || null,
     platform: (env.TFT_PLATFORM || 'NA1').toUpperCase(),
     queue: env.TFT_QUEUE || 'RANKED_TFT',
-    leagueTiers: (env.LEAGUE_TIERS || 'CHALLENGER,GRANDMASTER')
-      .split(',')
-      .map((t) => t.trim().toUpperCase())
-      .filter(Boolean),
-    maxPlayers: int(env.MAX_PLAYERS, 50),
-    matchesPerPlayer: int(env.MATCHES_PER_PLAYER, 10),
-    outputFile: env.OUTPUT_FILE || 'comps.json',
-    topTraitCount: int(env.TOP_TRAIT_COUNT, 2),
-    topUnitsPerComp: int(env.TOP_UNITS_PER_COMP, 8),
-    topItemsPerUnit: int(env.TOP_ITEMS_PER_UNIT, 3),
-    includeAllParticipants: bool(env.INCLUDE_ALL_PARTICIPANTS, true),
-    useCache: bool(env.USE_CACHE, true),
+    maxPlayers: int(env.MAX_PLAYERS, 100),
+    minTier: (env.MIN_TIER || 'PLATINUM').toUpperCase(),
+    matchesPerPlayer: int(env.MATCHES_PER_PLAYER, 15),
+    matchMaxAgeDays: int(env.MATCH_MAX_AGE_DAYS, 14),
     cacheDir: env.CACHE_DIR || '.cache',
+    dataDir: env.DATA_DIR || 'site/data',
     rateLimit: {
       perSecond: int(env.RATE_LIMIT_PER_SECOND, 18),
       perTwoMinutes: int(env.RATE_LIMIT_PER_2MIN, 95),
     },
     requestTimeoutMs: int(env.REQUEST_TIMEOUT_MS, 15000),
     maxRetries: int(env.MAX_RETRIES, 5),
-    dryRun: bool(env.DRY_RUN, false),
   };
 }
