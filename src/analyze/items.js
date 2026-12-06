@@ -72,7 +72,7 @@ export function summarizeItemization(boards, unitId) {
     unitId,
     games: n,
     avgPlacement: round(unitAvg, 2),
-    coreBuild: core && core.games >= 3 ? strip(core) : null,
+    coreBuild: core && core.games >= 3 && core.share >= 0.05 ? strip(core) : null,
     bestBuild: best ? strip(best) : null,
     items,
   };

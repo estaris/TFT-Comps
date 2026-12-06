@@ -31,12 +31,25 @@ function unitRates(boards) {
   return new Map([...counts].map(([id, c]) => [id, c / boards.length]));
 }
 
+// Final boards of players who busted early are small and unfinished, so they
+// "lack" every condition and drag the without-average down. Comparing only
+// boards that reached the comp's full-strength level (what its top-4 finishes
+// usually reach, capped at 8) keeps lines from just measuring survival.
+function fullStrengthBoards(boards) {
+  const levels = new Map();
+  for (const b of boards) if (b.placement <= 4) levels.set(b.level, (levels.get(b.level) || 0) + 1);
+  const modal = [...levels.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 8;
+  const minLevel = Math.min(8, modal);
+  return boards.filter((b) => b.level >= minLevel);
+}
+
 export function findConditionalLines(comps) {
   const lines = [];
 
   for (const comp of comps) {
-    const { boards } = comp;
+    const boards = fullStrengthBoards(comp.boards);
     const n = boards.length;
+    if (!n) continue;
     const total = boards.reduce((s, b) => s + b.placement, 0);
     const baseline = total / n;
 

@@ -416,7 +416,7 @@ select.pick {
 .item-cell .item-icon { width: 22px; height: 22px; flex: none; }
 .item-cell span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .built { display: flex; align-items: center; gap: 8px; justify-content: flex-end; }
-.bar { position: relative; flex: 1; height: 8px; border-radius: 4px; background: var(--panel-2); min-width: 60px; overflow: hidden; }
+.bar { position: relative; flex: 1; height: 8px; border-radius: 4px; background: var(--panel-2); min-width: 36px; overflow: hidden; }
 .bar i { position: absolute; inset: 0 auto 0 0; background: var(--gold); border-radius: 4px; }
 .delta { font-weight: 700; padding: 1px 6px; border-radius: 5px; white-space: nowrap; }
 .delta.good { color: var(--good); background: var(--good-soft); }
@@ -457,6 +457,7 @@ select.pick {
 .then .mini-board .portrait { width: 30px; height: 30px; border-radius: 7px; border-width: 2px; }
 .line-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 14px; align-items: end; }
 .line-stats .lift { grid-column: 1 / -1; justify-self: start; }
+.line-stats .stat .k { white-space: normal; }
 .lift {
   font-family: var(--display);
   font-weight: 700;

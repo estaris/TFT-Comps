@@ -210,7 +210,7 @@
       <div class="carry-head">${portrait(it.unitId)}<div><h4>${esc(name('units', it.unitId))}</h4><p>${it.games} games · ${fixed(it.avgPlacement)} avg place</p></div></div>
       ${boxes.length ? `<div class="builds">${boxes.join('')}</div>` : ''}
       <div class="table-scroll"><table class="item-table">
-        <thead><tr><th>Item</th><th class="num">Built</th><th class="num">Avg</th><th class="num" title="Avg placement when built minus when not built">Δ place</th></tr></thead>
+        <thead><tr><th>Item</th><th class="num">Built</th><th class="num">Avg</th><th class="num" title="Average placement when built minus when not built (negative is better)">Δ</th></tr></thead>
         <tbody>${rows}</tbody>
       </table></div>
     </div>`;
@@ -368,7 +368,13 @@
     document.querySelectorAll('.tab').forEach((t) => t.setAttribute('aria-selected', String(t.dataset.view === view)));
     document.getElementById('view-comps').hidden = view !== 'comps';
     document.getElementById('view-lines').hidden = view !== 'lines';
-    if (location.hash !== `#${view}`) history.replaceState(null, '', `#${view}`);
+    if (location.hash !== `#${view}`) {
+      try {
+        history.replaceState(null, '', `#${view}`);
+      } catch {
+        // sandboxed embeds may forbid URL changes
+      }
+    }
     if (view === 'comps') renderComps();
     else renderLines();
     if (scroll) window.scrollTo({ top: 0 });
